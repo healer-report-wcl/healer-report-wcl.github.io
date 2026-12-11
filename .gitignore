@@ -1,0 +1,8 @@
+# Local leftovers that don't belong on GitHub
+__pycache__/
+*.pdf
+renew_report_*.html
+site_upload.zip
+site_*/
+_fn_test.html
+.env

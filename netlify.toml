@@ -1,0 +1,19 @@
+# Netlify settings: publish the site/ folder as it is (no build step); the upload
+# function lives in netlify/functions/.
+[build]
+  publish = "site"
+  functions = "netlify/functions"
+  command = "echo 'No build step: pages are built by GitHub Actions'"
+
+[functions]
+  node_bundler = "esbuild"
+
+[[headers]]
+  for = "/building.html"
+  [headers.values]
+    Cache-Control = "no-store"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"

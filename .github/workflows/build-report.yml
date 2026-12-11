@@ -1,0 +1,106 @@
+# Builds the healer pages for one Warcraft Logs report and publishes them to the site.
+#
+# Started by the site's upload box (netlify/functions/report.mjs) or by hand from the
+# Actions tab: "Build report" -> "Run workflow" -> paste the report code.
+# Each run builds into a scratch folder, then adds site/<code>/ to the latest main and
+# rebuilds the list of logs; pushing main makes Netlify publish the site.
+name: Build report
+run-name: Build ${{ inputs.code }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: Warcraft Logs report code (the 16 characters after /reports/)
+        required: true
+      force:
+        description: Rebuild even if the report is already on the site
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+# One build per report at a time: a second request for the same report waits for the first
+# (and then finds it already built).
+concurrency:
+  group: build-${{ inputs.code }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CODE: ${{ inputs.code }}
+      FORCE: ${{ inputs.force }}
+      # Raid dates and times on the pages are written in this time zone (US Central).
+      TZ: America/Chicago
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check the report code
+        run: |
+          if ! printf '%s' "$CODE" | grep -Eq '^[A-Za-z0-9]{16}$'; then
+            echo "::error::Not a Warcraft Logs report code: $CODE"
+            exit 1
+          fi
+          if [ -f "site/$CODE/index.html" ] && [ "$FORCE" != "true" ]; then
+            echo "Report $CODE is already on the site."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build the pages
+        if: env.SKIP != '1'
+        env:
+          WCL_API_KEY: ${{ secrets.WCL_API_KEY }}
+        run: python renew_report.py "https://vanilla.warcraftlogs.com/reports/$CODE" --out "$RUNNER_TEMP/site"
+
+      - name: Publish
+        if: env.SKIP != '1'
+        run: |
+          keep="$RUNNER_TEMP/keep"
+          mkdir -p "$keep"
+          cp -r "$RUNNER_TEMP/site/$CODE" "$keep/$CODE"
+          cp wowhead_spells.json "$keep/wowhead_spells.json" 2>/dev/null || true
+          cp -r icon_cache "$keep/icon_cache" 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Another build may have pushed meanwhile: start from the latest main each try.
+          for try in 1 2 3 4 5 6; do
+            git fetch origin main
+            git reset --hard origin/main
+            rm -rf "site/$CODE"
+            cp -r "$keep/$CODE" "site/$CODE"
+            mkdir -p icon_cache
+            [ -d "$keep/icon_cache" ] && cp -n "$keep/icon_cache/"* icon_cache/ 2>/dev/null || true
+            python - "$keep/wowhead_spells.json" <<'EOF'
+          import json, sys
+          def load(p):
+              try:
+                  return json.load(open(p, encoding="utf-8"))
+              except (OSError, ValueError):
+                  return {}
+          merged = load("wowhead_spells.json")
+          merged.update(load(sys.argv[1]))
+          json.dump(merged, open("wowhead_spells.json", "w", encoding="utf-8"), indent=1, sort_keys=True)
+          EOF
+            python renew_report.py --list
+            git add site icon_cache wowhead_spells.json
+            if git diff --cached --quiet; then
+              echo "Nothing new to publish."
+              exit 0
+            fi
+            git commit -q -m "Report $CODE"
+            if git push origin HEAD:main; then
+              echo "Published site/$CODE"
+              exit 0
+            fi
+            sleep $((5 + RANDOM % 15))
+          done
+          echo "::error::Couldn't push after 6 tries"
+          exit 1

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Healer Reports</title>
+<meta name="claude:search" content="A dark-themed list of World of Warcraft Classic raid logs, each with healer reports for priests, paladins and druids. Each row shows the raid, bosses killed, wipes, the boss portraits, the top healer per class and the date; search filters by raid, boss, player or date.">
+<style>
+  :root {
+    --bg: #000; --panel: #0b0b10; --line: #1e1e28; --text: #e8e8ee; --muted: #8a8a9a; --accent: #a78bfa; --red: #f05252;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 Inter, "Segoe UI", system-ui, sans-serif; }
+  .top { position: sticky; top: 0; z-index: 10; background: #000000d9; backdrop-filter: blur(8px);
+         border-bottom: 1px solid var(--line); }
+  .top .in { max-width: 1280px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; gap: 22px; }
+  .logo { font-size: 22px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; }
+  .logo span { color: var(--accent); }
+  .count { color: var(--muted); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .search { flex: 1; display: flex; align-items: center; gap: 10px; background: #0d0d14; border: 1px solid var(--line);
+            border-radius: 12px; padding: 0 14px; }
+  .search:focus-within { border-color: var(--accent); }
+  .search svg { color: var(--muted); flex: none; }
+  .search input { flex: 1; background: none; border: 0; outline: 0; color: var(--text); font: inherit; font-size: 16px; padding: 11px 0; }
+  .search input::placeholder { color: #5c5c6e; }
+  main { max-width: 1280px; margin: 0 auto; padding: 10px 28px 60px; }
+  .log { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: center; padding: 20px 4px 20px 22px;
+         border-bottom: 1px solid var(--line); position: relative; text-decoration: none; color: inherit; border-radius: 10px; }
+  .log::before { content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 4px; border-radius: 3px; background: var(--rc); }
+  .log:hover { background: #0b0b12; }
+  .head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
+  .raid { color: inherit; text-decoration: none; font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+  .prog { font-size: 19px; font-weight: 600; color: #c8c8d4; font-variant-numeric: tabular-nums; }
+  .prog.full { color: #7ee2a8; }
+  .wipes { color: var(--red); font-weight: 700; font-size: 17px; }
+  .title { color: var(--muted); font-size: 15px; }
+  .title b { color: var(--text); font-weight: 600; }
+  .bosses { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 10px; }
+  .bosses .b { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; position: relative; background: #1a1a24;
+               box-shadow: 0 0 0 2px #00000088; display: grid; place-items: center; font-size: 11px; color: var(--muted); }
+  .bosses .b img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .bosses .b.wipe img { filter: grayscale(1) brightness(.45); }
+  .bosses .b.wipe { box-shadow: 0 0 0 2px #f0525288; }
+  .bosses .b.miss { opacity: .25; }
+  .healers { display: flex; flex-wrap: wrap; gap: 8px; }
+  .healers a { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 13px;
+               border: 1px solid var(--line); background: #0d0d14; color: var(--muted); text-decoration: none; }
+  .healers a:hover { border-color: var(--cc); }
+  .healers a b { color: var(--cc); font-weight: 600; }
+  .healers a i { font-style: normal; color: var(--text); }
+  .c-Priest { --cc: #ffffff; } .c-Paladin { --cc: #F48CBA; } .c-Druid { --cc: #FF7C0A; }
+  .when { display: flex; align-items: center; gap: 16px; text-align: right; }
+  .when .t { color: var(--muted); font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .when .t span { color: #c8c8d4; }
+  .cal { width: 64px; border: 1px solid var(--line); border-radius: 12px; text-align: center; padding: 6px 0 4px; background: #0b0b12; }
+  .cal .m { font-size: 12px; letter-spacing: .14em; color: var(--muted); font-weight: 600; }
+  .cal .d { font-size: 26px; font-weight: 800; line-height: 1.1; }
+  .add { max-width: 1280px; margin: 0 auto; padding: 18px 28px 6px; }
+  .add form { display: flex; gap: 10px; align-items: center; }
+  .add input { flex: 1; min-width: 0; background: #0d0d14; border: 1px solid var(--line); border-radius: 12px; color: var(--text);
+               font: inherit; font-size: 15px; padding: 11px 14px; outline: 0; }
+  .add input:focus { border-color: var(--accent); }
+  .add input::placeholder { color: #5c5c6e; }
+  .add button { background: var(--accent); color: #0b0b10; border: 0; border-radius: 12px; font: inherit; font-weight: 700;
+                padding: 11px 18px; cursor: pointer; white-space: nowrap; }
+  .add button:disabled { opacity: .55; cursor: default; }
+  .add .msg { min-height: 20px; margin-top: 7px; font-size: 13px; color: var(--muted); }
+  .add .msg.err { color: #f08a8a; }
+  .empty { color: var(--muted); text-align: center; padding: 60px 20px; }
+  .empty code { color: var(--text); }
+  @media (max-width: 700px) {
+    .top .in { flex-wrap: wrap; gap: 10px 16px; padding: 12px 16px; }
+    .search { flex-basis: 100%; order: 3; }
+    main { padding: 6px 12px 40px; }
+    .log { grid-template-columns: 1fr; gap: 10px; padding-left: 18px; }
+    .when { justify-content: flex-start; text-align: left; flex-direction: row-reverse; }
+  }
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <div class="logo">Healer <span>Reports</span></div>
+  <div class="count" id="count"></div>
+  <label class="search">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Find a raid, boss, healer or date" autocomplete="off" aria-label="Find a raid, boss, healer or date">
+  </label>
+</div></header>
+<section class="add">
+  <form id="add">
+    <input id="link" type="text" inputmode="url" autocomplete="off" spellcheck="false"
+           placeholder="Add a log: paste a Warcraft Logs link (vanilla.warcraftlogs.com/reports/...)" aria-label="Warcraft Logs link">
+    <button id="go" type="submit">Build report</button>
+  </form>
+  <div class="msg" id="msg">Already on the list? You'll go straight to it. A new log takes about 10 minutes to build.</div>
+</section>
+<main id="list"></main>
+
+<script>
+const D = /*__DATA__*/null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+function big(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+  if (n >= 1e4) return Math.round(n / 1e3) + "k";
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + "k";
+  return String(Math.round(n));
+}
+const SKULL = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-2px">` +
+  `<path d="M12 2C6.5 2 3 5.6 3 10.2c0 2.7 1.3 4.6 3 5.8V19a1 1 0 0 0 1 1h2v-2h2v2h2v-2h2v2h2a1 1 0 0 0 1-1v-3c1.7-1.2 3-3.1 3-5.8C21 5.6 17.5 2 12 2Zm-3.5 11a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm7 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"/></svg>`;
+
+// Each log as one line of searchable text: raid, title, bosses, healers, date.
+const hay = L => [L.raid, L.title, L.day, L.month, L.code, ...L.bosses.map(b => b.name),
+  ...L.classes.flatMap(c => [c.name, ...c.top.map(t => t.name)])].join(" ").toLowerCase();
+
+function row(L) {
+  const full = L.killed === L.total;
+  const bosses = L.bosses.map(b => {
+    const src = D.icons[b.name];
+    const init = b.name.replace(/^The /, "").split(/\s+/).map(w => w[0]).join("").slice(0, 2);
+    const tip = `${b.name}: ${b.kill ? "killed" : "not killed"}${b.pulls > 1 ? `, ${b.pulls} pulls` : ""}`;
+    return `<span class="b${b.kill ? "" : " wipe"}" title="${esc(tip)}">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : esc(init)}</span>`;
+  }).join("");
+  const healers = L.classes.filter(c => c.count).map(c => {
+    const top = c.top[0];
+    return `<a class="c-${esc(c.name)}" href="${esc(L.folder)}/${esc(c.href)}" title="${esc(`${c.count} ${c.name.toLowerCase()}s, ${big(c.healing)} healing`)}">` +
+      `<b>${c.count} ${esc(c.name)}${c.count === 1 ? "" : "s"}</b>${top ? `top <i>${esc(top.name)}</i> ${big(top.heal)}` : ""}</a>`;
+  }).join("");
+  return `<div class="log" style="--rc:${esc(L.color)}" data-href="${esc(L.folder)}/index.html">` +
+    `<div><div class="head"><a class="raid" href="${esc(L.folder)}/index.html">${esc(L.raid)}</a>` +
+    `<span class="prog${full ? " full" : ""}">${L.killed}/${L.total}</span>` +
+    (L.wipes ? `<span class="wipes" title="${L.wipes} wipe${L.wipes === 1 ? "" : "s"}">${SKULL}${L.wipes}</span>` : "") +
+    `<span class="title"><b>${esc(L.title)}</b></span></div>` +
+    `<div class="bosses">${bosses}</div><div class="healers">${healers}</div></div>` +
+    `<div class="when"><div class="t">${L.year}<br><span>${esc(L.time)}</span></div>` +
+    `<div class="cal"><div class="m">${esc(L.month)}</div><div class="d">${L.date}</div></div></div></div>`;
+}
+
+function show() {
+  const q = $("q").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const logs = D.logs.filter(L => { const h = hay(L); return q.every(w => h.includes(w)); });
+  $("count").textContent = `${logs.length} log${logs.length === 1 ? "" : "s"}`;
+  $("list").innerHTML = logs.length ? logs.map(row).join("") :
+    D.logs.length ? `<div class="empty">No logs match that search.</div>`
+                  : `<div class="empty">No logs yet. Paste a Warcraft Logs link above to build the first one.</div>`;
+}
+// The whole row opens the log; the healer chips open that class's page.
+$("list").addEventListener("click", e => {
+  if (e.target.closest("a")) return;
+  const r = e.target.closest(".log"); if (r) location.href = r.dataset.href;
+});
+$("q").addEventListener("input", show);
+show();
+
+// Add a log: a log already on the list opens at once; otherwise /api/build starts a build
+// (or finds one already running) and sends us to its building page.
+function codeFrom(input) {
+  const s = input.trim();
+  if (/^[A-Za-z0-9]{16}$/.test(s)) return {code: s};
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s); } catch (e) { return {error: "That doesn't look like a Warcraft Logs link."}; }
+  if (!/(^|\.)warcraftlogs\.com$/i.test(u.hostname)) return {error: "That doesn't look like a Warcraft Logs link."};
+  if (u.hostname.toLowerCase() !== "vanilla.warcraftlogs.com") return {error: "Only Classic Era logs are supported (links on vanilla.warcraftlogs.com)."};
+  const m = u.pathname.match(/^\/reports\/([A-Za-z0-9]{16})(\/|$)/);
+  return m ? {code: m[1]} : {error: "Couldn't find a report code in that link. It should look like vanilla.warcraftlogs.com/reports/AbC123..."};
+}
+function say(text, err) { $("msg").textContent = text; $("msg").className = "msg" + (err ? " err" : ""); }
+$("add").addEventListener("submit", async e => {
+  e.preventDefault();
+  const s = $("link").value;
+  if (!s.trim()) return say("Paste a Warcraft Logs link first.", true);
+  const {code, error} = codeFrom(s);
+  if (!code) return say(error, true);
+  const known = D.logs.find(L => L.code === code || L.folder === code);
+  if (known) { say("Already on the list: opening it..."); location.href = `${known.folder}/index.html`; return; }
+  if (location.protocol === "file:") return say("Uploads work on the hosted site, not on a copy opened from disk.", true);
+  $("go").disabled = true; say("Checking...");
+  try {
+    const res = await fetch("/api/build", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({url: s})});
+    const r = await res.json().catch(() => ({}));
+    if (r.href) { say(r.status === "ready" ? "Already built: opening it..." : "Starting the build..."); location.href = r.href; return; }
+    say(r.error || `Something went wrong (${res.status}). Try again in a minute.`, true);
+  } catch (err) {
+    say("Couldn't reach the site. Check your connection and try again.", true);
+  }
+  $("go").disabled = false;
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,297 @@
+{
+ "10308": {
+  "desc": "Stuns the target for 6 sec.",
+  "effect": "Stunned.",
+  "secs": 6,
+  "type": "Magic"
+ },
+ "1090": {
+  "desc": "Puts the enemy target to sleep for up to 30 sec. \u00a0Any damage caused will awaken the target. \u00a0Only one target can be asleep at a time.",
+  "effect": "Asleep.",
+  "secs": 30,
+  "type": "Magic"
+ },
+ "12826": {
+  "desc": "Transforms the enemy into a sheep, forcing it to wander around for up to 50 sec. \u00a0While wandering, the sheep cannot attack or cast spells but will regenerate very quickly. \u00a0Any damage will transform the target back into its normal form. \u00a0Only one target can be polymorphed at a time. \u00a0Only works on Beasts, Humanoids and Critters.",
+  "effect": "Cannot attack or cast spells. \u00a0Increased regeneration.",
+  "secs": 50,
+  "type": "Magic"
+ },
+ "15732": {
+  "desc": "Burns an enemy, then inflicts additional Fire damage every 3 sec. for 21 sec.",
+  "effect": "Fire damage inflicted every 3 sec.",
+  "secs": 21,
+  "type": "Magic"
+ },
+ "18327": {
+  "desc": "Silences nearby enemies, preventing them from casting spells for 10 sec.",
+  "effect": "Cannot cast spells.",
+  "secs": 10,
+  "type": "Magic"
+ },
+ "19365": {
+  "desc": "Reduces an enemy's casting speed by 50% and increases the time between its attacks by 100% for 15 min.",
+  "effect": "Casting speed reduced by 50%.\nTime between attacks increased by 100%.",
+  "type": "Magic"
+ },
+ "19366": {
+  "desc": "Reduces the Fire resistance of nearby enemies by 200 for 15 min.",
+  "effect": "Fire resistance reduced by 200.",
+  "type": "Magic"
+ },
+ "19367": {
+  "desc": "Reduces an enemy's maximum health by 35% for 15 min.",
+  "effect": "Maximum health reduced by 35%.",
+  "type": "Magic"
+ },
+ "19369": {
+  "desc": "Disorients nearby enemies, causing them to stop attacking their targets and wander around for 5 sec.",
+  "effect": "Disoriented.",
+  "secs": 5,
+  "type": "Magic"
+ },
+ "19372": {
+  "desc": "Reduces nearby enemies' Spirit by 50% and their Intellect by 50% for 15 min.",
+  "effect": "Spirit reduced by 50%.\nIntellect reduced by 50%.",
+  "type": "Curse"
+ },
+ "19393": {
+  "desc": "Inflicts 4000 Fire damage to an enemy over 16 sec, preventing it from casting spells and reducing the Physical damage it deals by 50%.",
+  "effect": "4000 Fire damage inflicted over 16 sec.\nPhysical damage dealt is decreased by 50%.\nSilenced.",
+  "secs": 16,
+  "type": "Magic"
+ },
+ "19408": {
+  "desc": "Panics nearby enemies, causing them to flee in fear for 8 sec.",
+  "effect": "Fleeing in fear.",
+  "secs": 8,
+  "type": "Magic"
+ },
+ "19496": {
+  "desc": "Reduces the movement speed of nearby enemies by 60% for 15 sec.",
+  "effect": "Movement speed reduced by 60%.",
+  "secs": 15,
+  "type": "Magic"
+ },
+ "19635": {
+  "desc": "Reduces the Fire resistance of nearby enemies by 50 for 1 min.",
+  "effect": "Fire resistance reduced by 50.",
+  "type": "Magic"
+ },
+ "19659": {
+  "desc": "Burns 400 mana from nearby enemies every 3 sec. for 5 min. Each point of mana that is destroyed also damages the target from which it is consumed.",
+  "effect": "400 mana burned every 3 sec.",
+  "type": "Magic"
+ },
+ "19702": {
+  "desc": "Inflicts 2000 Shadow damage to nearby enemies after 10 sec.",
+  "effect": "2000 Shadow damage inflicted after 10 sec.",
+  "secs": 10,
+  "type": "Magic"
+ },
+ "19703": {
+  "desc": "Curses nearby enemies, increasing the costs of their spells and abilities by 100% for 5 min. This cost increase applies to all spells and abilities, whether they cost mana, rage, or energy.",
+  "effect": "Spell and ability costs are increased by 100%.",
+  "type": "Curse"
+ },
+ "19713": {
+  "desc": "Increases the magical damage taken by nearby enemies by 100% for 5 min.",
+  "effect": "Magical damage taken is increased by 100%.",
+  "type": "Curse"
+ },
+ "19716": {
+  "desc": "Reduces healing effects for nearby enemies by 75% for 5 min.",
+  "effect": "Healing effects reduced by 75%.",
+  "type": "Curse"
+ },
+ "19776": {
+  "desc": "Utters a word of darkness, inflicting Shadow damage to an enemy every 3 sec. for 18 sec.",
+  "effect": "Shadow damage inflicted every 3 sec.",
+  "secs": 18,
+  "type": "Magic"
+ },
+ "20294": {
+  "desc": "Inflicts 760 to 840 Fire damage to an enemy and scorches it for an additional 380 to 420 damage every 3 sec. for 21 sec.",
+  "effect": "380 to 420 Fire damage inflicted every 3 sec.",
+  "secs": 21,
+  "type": "Magic"
+ },
+ "20604": {
+  "desc": "Takes control of a humanoid enemy up to level 25 for 15 sec.",
+  "effect": "Charmed.",
+  "secs": 15,
+  "type": "Magic"
+ },
+ "21992": {
+  "desc": "Blasts your enemy with lightning, dealing 300 Nature damage and then jumping to additional nearby enemies. \u00a0Each jump reduces that victim's Nature resistance by 25. Affects 5 targets. Your primary target is also consumed by a cyclone, slowing its attack speed by 20% for 12 sec.",
+  "effect": "Nature resistance reduced by 25.",
+  "secs": 12,
+  "type": "Magic"
+ },
+ "22412": {
+  "effect": "Nature damage inflicted every 3 sec.",
+  "secs": 30,
+  "type": "Poison"
+ },
+ "23931": {
+  "desc": "Inflicts 1407 to 1593 Nature damage to nearby enemies, increasing the time between their attacks by 100% and slowing their movement by 60% for 10 sec.",
+  "effect": "Time between attacks increased by 100%.\nMovement speed reduced by 60%.",
+  "secs": 10,
+  "type": "Magic"
+ },
+ "25809": {
+  "effect": "Movement slowed by 50%.",
+  "secs": 12,
+  "type": "Poison"
+ },
+ "25810": {
+  "effect": "Casting speed slowed by 50%.",
+  "secs": 12,
+  "type": "Poison"
+ },
+ "25991": {
+  "desc": "Shoots poison at an enemy, inflicting Nature damage, then additional damage every 2 sec. for 10 sec.",
+  "effect": "413 to 587 nature damage inflicted every 2 sec.",
+  "secs": 10,
+  "type": "Poison"
+ },
+ "26078": {
+  "effect": "Movement speed reduced by 50%.\n286 damage every 2 seconds.\nIncreased damage from Vekniss Stings.",
+  "secs": 30,
+  "type": "Poison"
+ },
+ "26580": {
+  "desc": "Strikes fear in an enemy, causing it to flee in terror for up to 8 sec. Only 1 target can be feared at a time.",
+  "effect": "Fleeing in fear.",
+  "secs": 8,
+  "type": "Magic"
+ },
+ "26601": {
+  "desc": "Shoots poison at an enemy, inflicting Nature damage, then additional damage every 1 sec. for 10 sec.",
+  "effect": "500 nature damage inflicted every 1 sec.",
+  "secs": 10,
+  "type": "Poison"
+ },
+ "27990": {
+  "desc": "Strikes fear in an enemy, causing it to flee in terror for 4 sec. Only 1 target can be feared at a time.",
+  "effect": "Fleeing in fear.",
+  "secs": 4,
+  "type": "Magic"
+ },
+ "27994": {
+  "desc": "Drains 4000 health from an enemy over 5 sec., transferring it to the caster.",
+  "effect": "4000 health leeched over 5 sec.",
+  "secs": 5,
+  "type": "Magic"
+ },
+ "28169": {
+  "desc": "Injects a target with a mutagen that transforms them into an abomination after 10 sec.",
+  "effect": "You have been injected with a mutagen.",
+  "secs": 10,
+  "type": "Disease"
+ },
+ "28271": {
+  "desc": "Transforms the enemy into a turtle, forcing it to wander around for up to 50 sec. \u00a0While wandering, the turtle cannot attack or cast spells but will regenerate very quickly. \u00a0Any damage will transform the target back into its normal form. \u00a0Only one target can be polymorphed at a time. \u00a0Only works on Beasts, Humanoids and Critters.",
+  "effect": "Cannot attack or cast spells. \u00a0Increased regeneration.",
+  "secs": 50,
+  "type": "Magic"
+ },
+ "28272": {
+  "desc": "Transforms the enemy into a pig, forcing it to wander around for up to 50 sec. \u00a0While wandering, the pig cannot attack or cast spells but will regenerate very quickly. \u00a0Any damage will transform the target back into its normal form. \u00a0Only one target can be polymorphed at a time. \u00a0Only works on Beasts, Humanoids and Critters.",
+  "effect": "Cannot attack or cast spells. \u00a0Increased regeneration.",
+  "secs": 50,
+  "type": "Magic"
+ },
+ "28311": {
+  "desc": "Shoots poison at an enemy, inflicting Nature damage, then additional damage every 5 sec. for 10 sec.",
+  "effect": "Nature damage inflicted every 5 sec.",
+  "secs": 10,
+  "type": "Poison"
+ },
+ "28350": {
+  "desc": "Prevents healing on the target.",
+  "effect": "Immune to direct healing.",
+  "secs": 7,
+  "type": "Curse"
+ },
+ "28440": {
+  "desc": "Reduces healing effects for nearby enemies by 75% for 6 sec.",
+  "effect": "Healing effects reduced by 75%.",
+  "secs": 6,
+  "type": "Curse"
+ },
+ "28542": {
+  "effect": "Drains 1750 to 2250 health and heals Sapphiron for 3500 to 4500 every 3 sec.",
+  "secs": 12,
+  "type": "Curse"
+ },
+ "28732": {
+  "desc": "Sacrifices self, prevents and removes enrage. Silences nature spells for 30 sec. \u00a0Reduces casting speed by 25%.",
+  "effect": "Sacrifices self, prevents and removes enrage. Silences nature spells for 30 sec. \u00a0Reduces casting speed by 25%.",
+  "secs": 30,
+  "type": "Magic"
+ },
+ "28776": {
+  "effect": "Healing reduced by 90%.",
+  "secs": 30,
+  "type": "Poison"
+ },
+ "28796": {
+  "desc": "Shoots poison at an enemy, inflicting Nature damage, then additional damage every 2 sec. for 8 sec.",
+  "effect": "Deals 417 to 483 nature damage every 2 sec.",
+  "secs": 8,
+  "type": "Poison"
+ },
+ "29212": {
+  "desc": "Increases the time between an enemy's attacks by 100% and its movement by 50%, in addition to reducing its Strength by 50%. Lasts 15 sec.",
+  "effect": "Movement speed reduced by 50%.\nTime between attacks increased by 100%.\nStrength reduced by 50%.",
+  "secs": 15,
+  "type": "Magic"
+ },
+ "29213": {
+  "desc": "Curses the target with the Curse of the Plaguebringer. If the target is not dispelled of the curse, the target will become infected along with all nearby allies in a selected area with the Wrath of the Plaguebringer.",
+  "effect": "The Plague awaits you....",
+  "secs": 10,
+  "type": "Curse"
+ },
+ "29848": {
+  "desc": "Transforms an enemy into a sheep, forcing it to wander around for up to 20 sec. While wandering, the sheep cannot attack or cast spells, but regenerates very quickly. Any damage will transform the target back into its normal form. Only one target can be polymorphed at a time. Only works on beasts, dragons, giants, humanoids, and critters.",
+  "effect": "Cannot attack or cast spells.\nHealth regeneration increased.",
+  "secs": 20,
+  "type": "Magic"
+ },
+ "29849": {
+  "desc": "Inflicts Frost damage to nearby enemies, immobilizing them for up to 8 sec.",
+  "effect": "Immobilized.",
+  "secs": 8,
+  "type": "Magic"
+ },
+ "29998": {
+  "effect": "Maximum health reduced by 50%\nDeals 500 nature damage every 3 seconds.",
+  "secs": 21,
+  "type": "Disease"
+ },
+ "30081": {
+  "desc": "Diseases an enemy for 5 min., increasing the Physical damage it takes by 250 and reducing its Stamina by 75. The diseased target has 10% chance of spreading its illness to one of its nearby allies when struck in combat.",
+  "effect": "Physical damage taken is increased by 250.\nStamina reduced by 75.\n10% chance to spread Retching Plague on hit.",
+  "type": "Disease"
+ },
+ "30094": {
+  "desc": "Inflicts Frost damage to nearby enemies, immobilizing them for up to 8 sec.",
+  "effect": "Immobilized.",
+  "secs": 8,
+  "type": "Magic"
+ },
+ "30113": {
+  "desc": "Increases the damage taken by an enemy by 120 for 30 sec.",
+  "effect": "Damage taken is increased by 120.",
+  "secs": 30,
+  "type": "Disease"
+ },
+ "5570": {
+  "desc": "The enemy target is swarmed by insects, decreasing their chance to hit by 2% and causing 66 Nature damage over 12 sec.",
+  "effect": "Chance to hit decreased by 2% and 11 Nature damage every 2 sec.",
+  "secs": 12,
+  "type": "Magic"
+ }
+}
