@@ -2,7 +2,7 @@
 
 How it fits together:
 
-1. The site is on **GitHub Pages** (https://ronnie-stone.github.io), published from the `site/` folder.
+1. The site is on **GitHub Pages** (https://healer-report-wcl.github.io), published from the `site/` folder.
 2. Someone pastes a Warcraft Logs link into the box on the list page. If that log is already on
    the site, they go straight to it.
 3. Otherwise the page calls the upload function on **Netlify**
@@ -20,7 +20,7 @@ or `netlify.toml` itself changed. New reports cost no Netlify credits.
 
 ## Settings
 
-GitHub repository `ronnie-stone/ronnie-stone.github.io`:
+GitHub repository `healer-report-wcl/healer-report-wcl.github.io`:
 
 - Settings > Pages > Source: **GitHub Actions**
 - Settings > Secrets and variables > Actions: secret **`WCL_API_KEY`** (Warcraft Logs v1 client key)
@@ -29,7 +29,7 @@ Netlify site timely-sherbet-a381be (Manage > Keys and secrets):
 
 - **`GH_TOKEN`**: fine-grained GitHub token, only this repository, permission **Actions: Read and write**.
   Renew it before it expires (GitHub > Settings > Developer settings > Fine-grained tokens).
-- **`GH_REPO`**: `ronnie-stone/ronnie-stone.github.io`
+- **`GH_REPO`**: `healer-report-wcl/healer-report-wcl.github.io`
 - Optional `SITE_URL`: only if the site moves to its own domain (such as https://reports.example.com).
 
 After changing a Netlify variable, the function needs a deploy to see it: commit any change
