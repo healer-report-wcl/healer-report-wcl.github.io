@@ -19,6 +19,8 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      TZ: America/Chicago   # raid times on the list of logs, as in build-report.yml
     # One publish at a time; a waiting one is replaced by a newer one, which carries its pages too.
     concurrency:
       group: pages
