@@ -128,9 +128,56 @@
   "secs": 12,
   "type": "Magic"
  },
+ "22274": {
+  "desc": "Transforms an enemy into a sheep, forcing it to wander around for up to 20 sec. While wandering, the sheep cannot attack or cast spells, but regenerates very quickly. Only one target can be polymorphed at a time. Only works on beasts, dragons, giants, humanoids, and critters.",
+  "effect": "Cannot attack or cast spells.\nHealth regeneration increased.",
+  "secs": 20,
+  "type": "Magic"
+ },
+ "22335": {
+  "desc": "Tosses a bottle of poison at an enemy, inflicting 180 Nature damage every 3 sec. for 30 sec.",
+  "effect": "180 Nature damage inflicted every 3 sec.",
+  "secs": 30,
+  "type": "Poison"
+ },
  "22412": {
   "effect": "Nature damage inflicted every 3 sec.",
   "secs": 30,
+  "type": "Poison"
+ },
+ "22423": {
+  "desc": "Instantly burns an enemy, then inflicts additional Fire damage every 3 sec. for 12 sec.",
+  "effect": "Fire damage inflicted every 3 sec.",
+  "secs": 12,
+  "type": "Magic"
+ },
+ "22433": {
+  "desc": "Inflicts 925 to 1075 Fire damage to an enemy and increases the Fire damage it takes by 1000 for 20 sec.",
+  "effect": "Fire damage taken is increased by 1000.",
+  "secs": 20,
+  "type": "Magic"
+ },
+ "22438": {
+  "effect": "Deals 657 to 843 damage to self and all allies when hit in melee.",
+  "secs": 30,
+  "type": "Magic"
+ },
+ "22687": {
+  "desc": "Reduces healing effects for an enemy by 75% for 6 sec.",
+  "effect": "Healing effects reduced by 75%.",
+  "secs": 6,
+  "type": "Curse"
+ },
+ "23153": {
+  "effect": "Burns 50 mana every 1 sec.\nCasting speed reduced by 50%.\nMovement speed reduced by 30%.",
+  "type": "Magic"
+ },
+ "23155": {
+  "effect": "Deals 50 damage every 3 sec.\nOn Death, Heals Chromaggus.",
+  "type": "Disease"
+ },
+ "23169": {
+  "effect": "Deals 250 damage every 5 sec.\nHealing effects reduced by 50%.",
   "type": "Poison"
  },
  "23931": {
