@@ -57,6 +57,12 @@
   "secs": 10,
   "type": "Magic"
  },
+ "18958": {
+  "desc": "Burns an enemy for 56 to 64 damage and reduces its Fire resistance by 20 for 45 sec.",
+  "effect": "Fire resistance reduced by 20.",
+  "secs": 45,
+  "type": "Magic"
+ },
  "19365": {
   "desc": "Reduces an enemy's casting speed by 50% and increases the time between its attacks by 100% for 15 min.",
   "effect": "Casting speed reduced by 50%.\nTime between attacks increased by 100%.",
@@ -190,6 +196,11 @@
   "secs": 30,
   "type": "Magic"
  },
+ "22559": {
+  "effect": "Increases the time between attacks by 100%.",
+  "secs": 6,
+  "type": "Magic"
+ },
  "22687": {
   "desc": "Reduces healing effects for an enemy by 75% for 6 sec.",
   "effect": "Healing effects reduced by 75%.",
@@ -200,6 +211,10 @@
   "effect": "Burns 50 mana every 1 sec.\nCasting speed reduced by 50%.\nMovement speed reduced by 30%.",
   "type": "Magic"
  },
+ "23154": {
+  "effect": "Increases fire damage taken by 100%.",
+  "type": "Curse"
+ },
  "23155": {
   "effect": "Deals 50 damage every 3 sec.\nOn Death, Heals Chromaggus.",
   "type": "Disease"
@@ -208,11 +223,22 @@
   "effect": "Deals 250 damage every 5 sec.\nHealing effects reduced by 50%.",
   "type": "Poison"
  },
+ "23603": {
+  "effect": "Cannot attack or cast spells.",
+  "secs": 20,
+  "type": "Magic"
+ },
  "23931": {
   "desc": "Inflicts 1407 to 1593 Nature damage to nearby enemies, increasing the time between their attacks by 100% and slowing their movement by 60% for 10 sec.",
   "effect": "Time between attacks increased by 100%.\nMovement speed reduced by 60%.",
   "secs": 10,
   "type": "Magic"
+ },
+ "24011": {
+  "desc": "Spits poison at an enemy, inflicting Nature damage, then additional damage every 2 sec. for 10 sec.",
+  "effect": "Nature damage inflicted every 2 sec.",
+  "secs": 10,
+  "type": "Poison"
  },
  "25311": {
   "desc": "Corrupts the target, causing 822 Shadow damage over 18 sec.",
