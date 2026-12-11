@@ -393,8 +393,11 @@
     casts went there. <b>Heat glow</b> spreads each cell's heat into a soft blob so busy neighbours merge into hot
     regions; <b>Tiles</b> colours each cell on its own. Colour runs on a log scale up to each {{class}}'s own busiest target,
     so every doubling of casts is an equal step and small counts stay apart (key on the right of each map); the number is casts. Under each group is its
-    share of the {{class}}'s casts. The {{class}}'s own group is highlighted. Hover a player for that {{class}}'s casts on them and the top 3 spells they used.</p>
+    share of the {{class}}'s casts. The {{class}}'s own group is highlighted. Hover a player for that {{class}}'s casts on them and the top 3 spells they used.
+    Switch to <b>Healing</b> for the healing that actually landed on each player (overhealing left out, shield absorbs counted, every spell),
+    or <b>Overhealing</b> for the healing each player didn't need; those two maps colour on a smooth scale up to the {{class}}'s biggest target.</p>
   <div class="scopes" id="hscopes"></div>
+  <div class="scopes" id="hmetric"><button data-k="casts">Casts</button><button data-k="heal">Healing</button><button data-k="over">Overhealing</button></div>
   <div class="scopes" id="hmode"><button data-m="glow">Heat glow</button><button data-m="tiles">Tiles</button></div>
   <div class="heats" id="heats"></div>
 
@@ -1042,8 +1045,29 @@ function topTipInit() {
     const label = name => { if (SHORT[name]) return SHORT[name]; if (name.length <= 15) return name;
       const s = Object.values(D.spells).find(s => s.name === name); return s && s.short ? s.short : name; };
     const iconOf = name => { const s = Object.values(D.spells).find(s => s.name === name && s.icon); return s ? (s.src || ICON + s.icon) : ""; };
-    let h = `<div class="tt-h"><b>${esc(D.names[src] || "")}</b> → <b class="c-${esc(r.class)}" style="color:var(--cc)">${esc(r.name)}</b></div>` +
-      `<div class="tt-oh"><b>${n}</b> cast${n === 1 ? "" : "s"}${total ? ` · ${(100 * n / total).toFixed(1)}% of their casts` : ""} · group ${esc(el.dataset.g)}</div>`;
+    let h = `<div class="tt-h"><b>${esc(D.names[src] || "")}</b> → <b class="c-${esc(r.class)}" style="color:var(--cc)">${esc(r.name)}</b></div>`;
+    if (heatMetric !== "casts") {
+      // Healing / Overhealing maps: what landed on them, what was wasted, and which spells did it.
+      const k = heatMetric === "heal" ? 1 : 2;
+      const [hl, ov] = ((sc.thamt || {})[src] || {})[tgt] || [0, 0];
+      const all = Object.values((sc.thamt || {})[src] || {}).reduce((a, v) => a + v[k - 1], 0);
+      const val = k === 1 ? hl : ov;
+      const sp = (((sc.thsp || {})[src] || {})[tgt] || []).filter(x => x[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, 4);
+      h += `<div class="tt-oh"><b>${big(hl)}</b> healing · <b${hl + ov && ov / (hl + ov) >= .6 ? ' class="hi"' : ""}>${big(ov)}</b> overhealing` +
+        (hl + ov ? ` (${(100 * ov / (hl + ov)).toFixed(1)}%)` : "") + `</div>` +
+        `<div class="tt-oh">${n} cast${n === 1 ? "" : "s"}${all ? ` · ${(100 * val / all).toFixed(1)}% of their ${k === 1 ? "healing" : "overhealing"}` : ""} · group ${esc(el.dataset.g)}</div>`;
+      if (!val) h += `<div class="tt-f">No ${k === 1 ? "healing" : "overhealing"} on them in this view.</div>`;
+      else h += `<div class="tt-sub">Top ${sp.length === 1 ? "spell" : sp.length + " spells"} by ${k === 1 ? "healing" : "overhealing"}</div>` +
+        sp.map((x, i) => {
+          const src2 = iconOf(x[0]);
+          return `<div class="tt-r"><span class="tt-i">${i + 1}</span><span class="tt-n">` +
+            (src2 ? `<img class="tt-ic" src="${esc(src2)}" alt="">` : "") + `<span title="${esc(x[0])}">${esc(label(x[0]))}</span></span>` +
+            `<span class="tt-b"><i style="width:${(100 * x[k] / sp[0][k]).toFixed(1)}%"></i></span>` +
+            `<span class="tt-v">${big(x[k])}</span><span class="tt-p">${(100 * x[k] / val).toFixed(0)}%</span></div>`;
+        }).join("");
+      tip.innerHTML = h; place(el); return;
+    }
+    h += `<div class="tt-oh"><b>${n}</b> cast${n === 1 ? "" : "s"}${total ? ` · ${(100 * n / total).toFixed(1)}% of their casts` : ""} · group ${esc(el.dataset.g)}</div>`;
     if (!n) h += `<div class="tt-f">No casts on them in this view.</div>`;
     else h += (top.length ? `<div class="tt-sub">Top ${top.length === 1 ? "spell" : top.length + " spells"}</div>` : "") +
       top.map(([name, c], i) => {
@@ -1197,12 +1221,30 @@ const lum = c => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
 // Log scale: each doubling of casts is an equal step in colour, so 2 and 9
 // look clearly different. The 1.4 power keeps the hottest colours for the
 // busiest targets instead of turning every mid-sized count hot.
-const heatT = (n, max) => n > 0 ? Math.pow(Math.log1p(n) / Math.log1p(max), 1.4) : 0;
+const heatCastT = (n, max) => n > 0 ? Math.pow(Math.log1p(n) / Math.log1p(max), 1.4) : 0;
+// Healing and Overhealing maps: amounts span thousands to hundreds of thousands, where a
+// log scale makes every small number look hot; a square-root-like curve keeps them apart.
+const heatAmtT = (n, max) => n > 0 ? Math.pow(n / max, 0.55) : 0;
+// What the Healing Heatmap shows: casts, effective healing or overhealing per target.
+let heatMetric = "casts";
+const heatT = (n, max) => heatMetric === "casts" ? heatCastT(n, max) : heatAmtT(n, max);
+const heatFmt = n => heatMetric === "casts" ? String(n) : big(n);
+// {caster: {target: value}} for the shown metric, in this view.
+function heatValues(sc) {
+  if (heatMetric === "casts") return sc.targets || {};
+  const k = heatMetric === "heal" ? 0 : 1, out = {};
+  for (const [src, per] of Object.entries(sc.thamt || {}))
+    out[src] = Object.fromEntries(Object.entries(per).map(([t, v]) => [t, v[k]]));
+  return out;
+}
 
 function heatKey(max) {
   const lo = heatMode === "glow" ? 0 : heatT(1, max);
   const stops = Array.from({length: 11}, (_, i) => `${heatColor(lo + (1 - lo) * i / 10)} ${i * 10}%`);
-  const nice = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].filter(v => v < max);
+  // Casts start the key at 1; healing amounts at 0, skipping steps too small to see.
+  const nice = heatMetric === "casts" ? [] : [0];
+  for (let p = 1; p < max; p *= 10) for (const m of [1, 2, 5])
+    if (m * p < max && (heatMetric === "casts" || m * p >= max / 50)) nice.push(m * p);
   const ticks = [];
   for (const v of [...nice, max]) {
     const p = heatT(v, max);
@@ -1213,19 +1255,21 @@ function heatKey(max) {
   }
   const ramp = `linear-gradient(90deg, ${stops.join(", ")})`;
   return `<div class="hkey"><div class="ramp" style="background:${ramp}"></div><div class="ticks">` +
-    ticks.map(({v, p}) => `<span style="left:${(100 * (p - lo) / (1 - lo || 1)).toFixed(1)}%">${v}</span>`).join("") +
+    ticks.map(({v, p}) => `<span style="left:${(100 * (p - lo) / (1 - lo || 1)).toFixed(1)}%">${heatFmt(v)}</span>`).join("") +
     `</div></div>`;
 }
 
 function renderHeat() {
-  const C = D.comp, sc = D.scopes[scopeIx], T = sc.targets || {};
+  const C = D.comp, sc = D.scopes[scopeIx], T = heatValues(sc);
   document.querySelectorAll("#hmode button").forEach(b => b.classList.toggle("on", b.dataset.m === heatMode));
+  document.querySelectorAll("#hmetric button").forEach(b => b.classList.toggle("on", b.dataset.k === heatMetric));
   $("heats").classList.toggle("glow", heatMode === "glow");
   if (!C) { $("heats").innerHTML = ""; return; }
+  const unit = {casts: "casts", heal: "healing", over: "overhealing"}[heatMetric];
   const priests = Object.keys(T).filter(id => D.names[id])
     .map(id => ({id, t: T[id], total: Object.values(T[id]).reduce((a, b) => a + b, 0)}))
     .filter(p => p.total > 0).sort((a, b) => b.total - a.total);
-  if (!priests.length) { $("heats").innerHTML = `<div class="empty">No healing casts in this view.</div>`; return; }
+  if (!priests.length) { $("heats").innerHTML = `<div class="empty">No ${heatMetric === "casts" ? "healing casts" : unit} in this view.</div>`; return; }
   const num = i => (C.numbers && C.numbers[i]) ? C.numbers[i].number : i + 1;
   const inGrid = new Set(C.groups.flat());
   const glow = heatMode === "glow";
@@ -1240,7 +1284,7 @@ function renderHeat() {
         if (!id) return `<div class="hcell blank"></div>`;
         const r = C.roster[id], n = pr.t[id] || 0, t = heatT(n, max);
         const tip = `data-src="${esc(pr.id)}" data-tgt="${esc(id)}" data-g="${num(gi)}"`;  // hover card: heatTip()
-        const inner = `<span class="hn"><i></i>${esc(r.name)}</span><span class="hv">${n}</span>`;
+        const inner = `<span class="hn"><i></i>${esc(r.name)}</span><span class="hv">${heatFmt(n)}</span>`;
         if (glow) return `<div class="hcell c-${esc(r.class)}${n ? "" : " none"}" data-t="${t.toFixed(4)}" ${tip}>${inner}</div>`;
         if (!n) return `<div class="hcell none c-${esc(r.class)}" ${tip}>${inner}</div>`;
         const c = heatRGB(t), dark = lum(c) > 0.55;
@@ -1255,12 +1299,18 @@ function renderHeat() {
     const others = Object.entries(pr.t).filter(([id]) => !inGrid.has(id));
     const otherN = others.reduce((a, [, n]) => a + n, 0);
     const named = others.filter(([id]) => C.roster[id]);
-    const otherTxt = otherN ? `<div class="hother">Also ${otherN} casts on players or pets outside the grid` +
-      (named.length ? ` (${named.map(([id, n]) => esc(C.roster[id].name) + " " + n).join(", ")})` : "") + `.</div>` : "";
+    const otherTxt = otherN ? `<div class="hother">Also ${heatFmt(otherN)} ${unit} on players or pets outside the grid` +
+      (named.length ? ` (${named.map(([id, n]) => esc(C.roster[id].name) + " " + heatFmt(n)).join(", ")})` : "") + `.</div>` : "";
     const a = (D.actors || {})[pr.id];
+    // Overhealing map: also the caster's overheal % (overhealing / everything they healed).
+    let ohPct = "";
+    if (heatMetric === "over") {
+      const hv = Object.values((sc.thamt || {})[pr.id] || {}).reduce((s, v) => s + v[0] + v[1], 0);
+      if (hv) ohPct = ` (${(100 * pr.total / hv).toFixed(1)}% overheal)`;
+    }
     return `<div class="heat"><div class="hh">${a && a.src ? `<img src="${esc(a.src)}" alt="">` : ""}` +
-      `<div><div class="pn">${esc(D.names[pr.id])}</div><div class="ps">${pr.total} casts` +
-      `${own != null ? ` · own group ${num(own)}` : ""} · busiest target ${max}</div></div>${heatKey(max)}</div>` +
+      `<div><div class="pn">${esc(D.names[pr.id])}</div><div class="ps">${heatFmt(pr.total)} ${unit}${ohPct}` +
+      `${own != null ? ` · own group ${num(own)}` : ""} · busiest target ${heatFmt(max)}</div></div>${heatKey(max)}</div>` +
       `<div class="hwrap">${glow ? "<canvas></canvas>" : ""}<div class="hgrid">${groupOrder().map(i => cols[i]).join("")}</div></div>${otherTxt}</div>`;
   }).join("");
   if (glow) drawGlow();
@@ -1684,6 +1734,10 @@ renderTrinkets();
 $("hmode").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   heatMode = b.dataset.m; renderHeat();
+};
+$("hmetric").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  heatMetric = b.dataset.k; renderHeat();
 };
 renderHeat();
 </script>

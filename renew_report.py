@@ -1257,6 +1257,7 @@ def collect_top_targets(host, code, key, meta, fights, priests, comp, scopes, sp
     for a in meta.get("enemies", []) + meta.get("enemyPets", []):
         who.setdefault(a["id"], (a["name"], "Enemy"))
     per = {}  # fight -> priest -> "all" or spell column -> target -> amount
+    amt = {}  # fight -> priest -> target -> spell name -> [healing, overhealing]
     col_of = {s["guid"]: g for g, s in spells.items()}  # spell id -> its rank's column
     # Some heals log under another id than their cast (Holy Shock): use the
     # spell's column by name when it has only one rank in this log.
@@ -1280,6 +1281,11 @@ def collect_top_targets(host, code, key, meta, fights, priests, comp, scopes, sp
         mine = per.setdefault(windows[i][2], {}).setdefault(src, {})
         tgt = ev.get("targetID")
         ab = ev.get("ability", {})
+        if tgt is not None:  # Healing Heatmap: healing and overhealing per target, per spell
+            hs = amt.setdefault(windows[i][2], {}).setdefault(src, {}).setdefault(tgt, {})
+            hs = hs.setdefault(ab.get("name") or "?", [0, 0])
+            hs[0] += amount
+            hs[1] += over
         for bucket in ("all", col_of.get(ab.get("guid")) or col_of.get(ab.get("name"))):
             if bucket:
                 if amount:
@@ -1321,6 +1327,21 @@ def collect_top_targets(host, code, key, meta, fights, priests, comp, scopes, sp
                         "total": sum(mine.values()), "over": 0, "unit": "casts",
                         "top": [[who.get(t, ("Unknown", ""))[0], who.get(t, ("", ""))[1], n] for t, n in top]}
         sc["top"] = out
+        # Healing Heatmap's Healing and Overhealing maps: per priest and target,
+        # thamt = [healing, overhealing]; thsp = spells on them as [name, healing, overhealing].
+        sums = {}
+        for fid in sc["fights"]:
+            for src, per_tgt in amt.get(fid, {}).items():
+                for tgt, by_spell in per_tgt.items():
+                    mine = sums.setdefault(str(src), {}).setdefault(str(tgt), {})
+                    for name, (h, o) in by_spell.items():
+                        row = mine.setdefault(name, [0, 0])
+                        row[0] += h
+                        row[1] += o
+        sc["thamt"] = {src: {tgt: [sum(r[0] for r in by.values()), sum(r[1] for r in by.values())]
+                             for tgt, by in per_tgt.items()} for src, per_tgt in sums.items()}
+        sc["thsp"] = {src: {tgt: [[n, h, o] for n, (h, o) in sorted(by.items(), key=lambda kv: -(kv[1][0] + kv[1][1]))[:6]]
+                            for tgt, by in per_tgt.items()} for src, per_tgt in sums.items()}
 
 
 # ---------------------------------------------------------------- trinkets
