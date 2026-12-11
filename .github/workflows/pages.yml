@@ -1,0 +1,48 @@
+# Publishes the site/ folder on GitHub Pages (Settings > Pages > Source: GitHub Actions).
+#
+# Runs on every push to main, by hand from the Actions tab, and at the end of each
+# "Build report" run (a workflow's own pushes don't start other workflows, so it calls this).
+name: Publish site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One publish at a time; a waiting one is replaced by a newer one, which carries its pages too.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main   # the latest pages, including a report committed earlier in the same run
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Rebuild the list of logs
+        run: python renew_report.py --list
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

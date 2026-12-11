@@ -1,19 +1,13 @@
-# Netlify settings: publish the site/ folder as it is (no build step); the upload
-# function lives in netlify/functions/.
+# Netlify runs only the upload function (netlify/functions/report.mjs). The site itself is on
+# GitHub Pages; netlify/public only forwards old links (timely-sherbet-a381be.netlify.app/...)
+# to the same page there.
 [build]
-  publish = "site"
+  publish = "netlify/public"
   functions = "netlify/functions"
-  command = "echo 'No build step: pages are built by GitHub Actions'"
+  command = "echo 'No build step'"
+  # Every published deploy costs Netlify credits, so deploy only when the function or these
+  # settings change, not for each new report (exit 0 = skip this deploy).
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- netlify/ netlify.toml"
 
 [functions]
   node_bundler = "esbuild"
-
-[[headers]]
-  for = "/building.html"
-  [headers.values]
-    Cache-Control = "no-store"
-
-[[headers]]
-  for = "/index.html"
-  [headers.values]
-    Cache-Control = "public, max-age=0, must-revalidate"

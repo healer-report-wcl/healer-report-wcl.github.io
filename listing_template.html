@@ -154,7 +154,9 @@ $("q").addEventListener("input", show);
 show();
 
 // Add a log: a log already on the list opens at once; otherwise /api/build starts a build
-// (or finds one already running) and sends us to its building page.
+// (or finds one already running) and sends us to its building page. The site is on GitHub
+// Pages; the upload function runs on Netlify.
+const API = "https://timely-sherbet-a381be.netlify.app";
 function codeFrom(input) {
   const s = input.trim();
   if (/^[A-Za-z0-9]{16}$/.test(s)) return {code: s};
@@ -177,7 +179,7 @@ $("add").addEventListener("submit", async e => {
   if (location.protocol === "file:") return say("Uploads work on the hosted site, not on a copy opened from disk.", true);
   $("go").disabled = true; say("Checking...");
   try {
-    const res = await fetch("/api/build", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({url: s})});
+    const res = await fetch(API + "/api/build", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({url: s})});
     const r = await res.json().catch(() => ({}));
     if (r.href) { say(r.status === "ready" ? "Already built: opening it..." : "Starting the build..."); location.href = r.href; return; }
     say(r.error || `Something went wrong (${res.status}). Try again in a minute.`, true);

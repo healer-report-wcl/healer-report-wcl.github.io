@@ -37,6 +37,7 @@
   <div class="links"><a href="/">All logs</a><a id="wcl" href="#" target="_blank" rel="noopener">Log on Warcraft Logs ↗</a></div>
 </div>
 <script>
+const API = "https://timely-sherbet-a381be.netlify.app";  // the upload function runs on Netlify
 const $ = id => document.getElementById(id);
 const code = new URLSearchParams(location.search).get("code") || "";
 const started = Date.now();
@@ -54,7 +55,7 @@ function tick() {
 }
 async function check() {
   try {
-    const r = await (await fetch(`/api/status?code=${encodeURIComponent(code)}`, {cache: "no-store"})).json();
+    const r = await (await fetch(`${API}/api/status?code=${encodeURIComponent(code)}`, {cache: "no-store"})).json();
     if (r.status === "ready") {
       stop("done", "Report ready", "Opening it...");
       location.replace(r.href || `/${code}/`);
