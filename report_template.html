@@ -1100,7 +1100,7 @@ function topTipInit() {
     const what = sp ? `${sp.name}${sp.rank ? " (Rank " + sp.rank + ")" : ""}` : colName[col];
     const casts = sp ? (p.casts || {})[col.slice(1)] || 0 : 0;
     // Overheal of this rank: overhealing / (healing + overhealing). Shields and BoP don't heal.
-    const dispel = sp && ((D.cls || {}).dispels || []).includes(sp.name);
+    const dispel = sp && ((D.cls || {}).targetOnly || (D.cls || {}).dispels || []).includes(sp.name);
     const heals = sp && !dispel && !["Power Word: Shield", "Blessing of Protection"].includes(sp.name);
     const ohLine = T && heals && T.total + (T.over || 0) ? (() => {
       const o = T.over || 0, pc = 100 * o / (T.total + o);

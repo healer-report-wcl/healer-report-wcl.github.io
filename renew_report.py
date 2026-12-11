@@ -45,6 +45,8 @@ import urllib.request
 #   cross:    single-target heals for Cross Healing
 #   dispels:  dispel spells, shown as cast columns after the heals; their hover
 #             card lists the players dispelled most. They stay out of the heatmap.
+#   utility:  other spells that heal nothing (Fear Ward, Power Infusion, Inner Focus), shown as cast columns
+#             after the dispels like a dispel, but left out of the Dispels section
 #   clutch_hard / clutch_instant: heals that count as clutch heals; hard
 #             casts are timed from when the cast starts, instants from the cast
 PRIEST_TRACKED = [
@@ -72,6 +74,11 @@ PROFILES = {
             ("Dispel Magic", "Dispel Magic", {527: 1, 988: 2}),
             ("Abolish Disease", "Abolish Disease", {552: 1}),
             ("Cure Disease", "Cure Disease", {528: 1}),
+        ],
+        "utility": [
+            ("Fear Ward", "Fear Ward", {6346: 1}),
+            ("Power Infusion", "PI", {10060: 1}),
+            ("Inner Focus", "Inner Focus", {14751: 1}),
         ],
     },
     "Paladin": {
@@ -120,11 +127,13 @@ PROFILES = {
 def use_profile(cls):
     """Point the module's class globals at one profile."""
     global CLASS, SPELL, TRACKED, TRACKED_INDEX, RANK_OF, RENEW_MS, CROSS_SPELLS, CLUTCH_HARD, CLUTCH_INSTANT, CLUTCH_SPECIAL
-    global DISPELS, DISPEL_TARGETS, SPELL_TARGETS, HARD_CASTS, HARD_DONE, ALL_CASTS
+    global DISPELS, TARGET_ONLY, DISPEL_TARGETS, SPELL_TARGETS, HARD_CASTS, HARD_DONE, ALL_CASTS
     p = PROFILES[cls]
     CLASS, SPELL, RENEW_MS = cls, p["hot"], p["hot_ms"]
-    TRACKED = p["tracked"] + p.get("dispels", [])
+    TRACKED = p["tracked"] + p.get("dispels", []) + p.get("utility", [])
     DISPELS = {name for name, _, _ in p.get("dispels", [])}
+    # Columns whose hover card counts casts per target and which stay out of the heatmap.
+    TARGET_ONLY = DISPELS | {name for name, _, _ in p.get("utility", [])}
     DISPEL_TARGETS = {}  # fight -> caster -> dispel column -> target -> casts, filled by collect()
     SPELL_TARGETS = {}   # fight -> caster -> target -> spell name -> casts (heatmap hover cards)
     HARD_CASTS = {}      # fight -> caster -> spell name -> [started, cancelled] (Overview's Cancelled column)
@@ -285,7 +294,7 @@ def collect(host, code, fight_id, key):
                 hard(f0, src, n0, 1)
             if ev.get("type") == "begincast":
                 fid = next((i for s, e, i in windows if s <= ts <= e), None)
-                if fid is None or name not in TRACKED_INDEX or name in DISPELS or src not in casts[fid]:
+                if fid is None or name not in TRACKED_INDEX or name in TARGET_ONLY or src not in casts[fid]:
                     continue
                 if src in pending:  # started another cast before the last one landed
                     n0, _, f0 = pending.pop(src)
@@ -310,7 +319,7 @@ def collect(host, code, fight_id, key):
             mine = casts[fid][src]
             mine[col] = mine.get(col, 0) + 1
             tgt = ev.get("targetID")
-            if name in DISPELS:  # dispels: their own target counts, kept out of the heatmap
+            if name in TARGET_ONLY:  # dispels, Fear Ward: their own target counts, kept out of the heatmap
                 if tgt is not None:
                     d = DISPEL_TARGETS.setdefault(fid, {}).setdefault(src, {}).setdefault(col, {})
                     d[tgt] = d.get(tgt, 0) + 1
@@ -1295,9 +1304,9 @@ def collect_top_targets(host, code, key, meta, fights, priests, comp, scopes, sp
                 out.setdefault(str(src), {})[col] = {
                     "total": sum(mine.values()), "over": overs.get(src, 0),
                     "top": [[who.get(t, ("Unknown", ""))[0], who.get(t, ("", ""))[1], n] for t, n in top]}
-        # Dispels heal nothing: their card lists the players dispelled most, by casts.
+        # Dispels and Fear Ward heal nothing: their card lists the players they went to most, by casts.
         for g, s in spells.items():
-            if s["name"] not in DISPELS:
+            if s["name"] not in TARGET_ONLY:
                 continue
             sums = {}
             for fid in sc["fights"]:
@@ -2506,7 +2515,7 @@ def build_page(host, code, key, url, fight_id, comp_path, use_comp, shared):
     p = PROFILES[CLASS]
     data["cls"] = {"name": CLASS, "trinkets": CLASS in TRINKET_CLASSES, "hot": SPELL, "hotSecs": RENEW_MS // 1000, "color": p["color"],
                    "tracked": [n for n, _, _ in p["tracked"]], "cross": list(CROSS_SPELLS),
-                   "dispels": sorted(DISPELS)}
+                   "dispels": sorted(DISPELS), "targetOnly": sorted(TARGET_ONLY)}
     data["pages"] = [{"name": c, "href": PAGE_FILE[c]} for c in PAGES]
     print("%d %s%s, healing %s" % (len(priests), CLASS.lower(), "" if len(priests) == 1 else "s",
                                    sum(pl["heal"] for pl in data["scopes"][0]["players"].values())))
