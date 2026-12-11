@@ -5,10 +5,27 @@
   "secs": 6,
   "type": "Magic"
  },
+ "10893": {
+  "desc": "A word of darkness that causes 672 Shadow damage over 18 sec.",
+  "effect": "112 Shadow damage every 3 seconds.",
+  "secs": 18,
+  "type": "Magic"
+ },
  "1090": {
   "desc": "Puts the enemy target to sleep for up to 30 sec. \u00a0Any damage caused will awaken the target. \u00a0Only one target can be asleep at a time.",
   "effect": "Asleep.",
   "secs": 30,
+  "type": "Magic"
+ },
+ "11374": {
+  "desc": "Increases physical damage taken by 8 for 3 min",
+  "effect": "Increases physical damage taken by 8.",
+  "type": "Disease"
+ },
+ "118": {
+  "desc": "Transforms the enemy into a sheep, forcing it to wander around for up to 20 sec. \u00a0While wandering, the sheep cannot attack or cast spells but will regenerate very quickly. \u00a0Any damage will transform the target back into its normal form. \u00a0Only one target can be polymorphed at a time. \u00a0Only works on Beasts, Humanoids and Critters.",
+  "effect": "Cannot attack or cast spells. \u00a0Increased regeneration.",
+  "secs": 20,
   "type": "Magic"
  },
  "12826": {
@@ -260,6 +277,12 @@
   "effect": "Immune to direct healing.",
   "secs": 7,
   "type": "Curse"
+ },
+ "28431": {
+  "desc": "Charges an enemy and causes poison damage to all within 10 yards of the target.",
+  "effect": "2500 Nature damage inflicted every 3 sec.",
+  "secs": 9,
+  "type": "Poison"
  },
  "28440": {
   "desc": "Reduces healing effects for nearby enemies by 75% for 6 sec.",
