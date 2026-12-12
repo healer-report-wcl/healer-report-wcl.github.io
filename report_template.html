@@ -133,6 +133,10 @@
   .toptip .tt-desc { color: var(--muted); font-size: 12px; line-height: 1.45; }
   .sub-head { font-size: 15px; font-weight: 700; margin: 22px 0 4px; color: var(--text); }
   #dispels td.dsum { font-weight: 700; }
+  /* Offensive dispels: enemy buffs stripped. A red tint and an OFF tag under the icon. */
+  #dispels th.off, #dispels td.off { background: #e0455a14; }
+  #dispels th.off a.dbf::after { content: "OFF"; display: block; margin-top: 3px; font-size: 9px; font-weight: 700;
+    letter-spacing: .08em; color: #ff6b7d; text-align: center; }
   #trinkets tbody tr td { border-top: 1px solid var(--line); }
   .toptip .tt-sub { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 2px 0 4px; }
   .toptip .tt-ic { width: 16px; height: 16px; border-radius: 3px; vertical-align: -3px; margin-right: 6px; }
@@ -1088,10 +1092,10 @@ function topTipInit() {
     const n = rows.reduce((a, r) => a + r[1], 0), top = rows.slice(0, 5);
     let h = `<div class="tt-h"><b>${esc(D.names[el.dataset.dpid] || "")}</b> · ` +
       (deb.src ? `<img class="tt-ic" src="${esc(deb.src)}" alt="">` : "") + `<b>${esc(deb.name)}</b></div>` +
-      `<div class="tt-oh"><b>${n}</b> removed${rows.length ? ` · from ${rows.length} player${rows.length === 1 ? "" : "s"}` : ""}</div>`;
+      `<div class="tt-oh"><b>${n}</b> removed${rows.length ? ` · from ${rows.length} ${deb.offensive ? "enem" + (rows.length === 1 ? "y" : "ies") + " (offensive dispel)" : "player" + (rows.length === 1 ? "" : "s")}` : ""}</div>`;
     if (!n) h += `<div class="tt-f">None removed in this view.</div>`;
     else h += `<div class="tt-sub">Top ${top.length === 1 ? "target" : top.length + " targets"}</div>` + top.map(([id, c], i) => {
-      const r = (D.comp && D.comp.roster[id]) || {name: (DP.names || {})[id] || "?", class: ""};
+      const r = (D.comp && D.comp.roster[id]) || {name: (DP.names || {})[id] || "?", class: deb.offensive ? "Enemy" : ""};
       return `<div class="tt-r"><span class="tt-i">${i + 1}</span><span class="tt-n c-${esc(r.class || "")}">${esc(r.name)}</span>` +
         `<span class="tt-b"><i style="width:${(100 * c / top[0][1]).toFixed(1)}%"></i></span>` +
         `<span class="tt-v">${c}</span><span class="tt-p">${(100 * c / n).toFixed(0)}%</span></div>`;
@@ -1109,7 +1113,7 @@ function topTipInit() {
     if (d.effect) h += `<div class="tt-eff">${lines(d.effect)}${d.secs ? `<br><span class="tt-desc">Lasts ${d.secs} sec</span>` : ""}</div>`;
     if (d.desc && d.desc !== d.effect) h += `<div class="tt-desc">${lines(d.desc)}</div>`;
     if (!d.effect && !d.desc) h += `<div class="tt-desc">No description available.</div>`;
-    h += `<div class="tt-f">Removed ${n} time${n === 1 ? "" : "s"} by {{classes}} in this view · click for Wowhead</div>`;
+    h += `<div class="tt-f">${d.offensive ? "Enemy buff · stripped" : "Removed"} ${n} time${n === 1 ? "" : "s"} by {{classes}} in this view · click for Wowhead</div>`;
     tip.innerHTML = h; place(el);
   };
   const show = td => {
@@ -1502,7 +1506,8 @@ function renderDispels() {
   const grace = (DP.grace / 1000).toFixed(1);
   $("disp-hint").innerHTML =
     `Debuffs each {{class}} removed with ${esc((D.cls.dispels || []).join(", "))}, counted per debuff removed (one cast can remove more than one). ` +
-    `Columns are the debuffs, most removed first; hover an icon for what the debuff does (click it for Wowhead), or a number for the top 5 players it was removed from. Same view buttons as above.`;
+    `Columns are the debuffs, most removed first; columns with a red <b>OFF</b> tag are enemy buffs stripped with an offensive dispel ` +
+    `(the Overview's Offensive Dispel column), counted in the Total too. Hover an icon for what the debuff does (click it for Wowhead), or a number for the top 5 players it was removed from. Same view buttons as above.`;
   $("dprio-hint").innerHTML =
     `A {{class}} should clear their own group first, and help other groups when theirs is clean. Checked at every dispel cast: ` +
     `<b>Own group</b> casts went to their own group; <b>Other groups</b> to anyone else. ` +
@@ -1511,10 +1516,14 @@ function renderDispels() {
     `<b>Own group's debuffs</b>: every such debuff that landed on their group, and who removed it: them, someone else, or nobody ` +
     `(it ran out or the player died). Hover a number for details. Range and line of sight aren't in the log, so a skip can be a target that was out of reach. ` +
     `Groups come from the raid composition below.`;
-  const ids = Object.keys(sc.players).sort((a, b) => (sc.players[b].heal || 0) - (sc.players[a].heal || 0));
+  // Most debuffs removed on top; ties by name.
+  const ids = Object.keys(sc.players).sort((a, b) => ((S[b] || {}).removed || 0) - ((S[a] || {}).removed || 0) ||
+    (D.names[a] || "").localeCompare(D.names[b] || ""));
   const totals = {};
   ids.forEach(id => Object.entries((S[id] || {}).by || {}).forEach(([g, n]) => totals[g] = (totals[g] || 0) + n));
-  const cols = Object.keys(totals).sort((a, b) => totals[b] - totals[a]);
+  // Raid debuffs first, then enemy buffs stripped with an offensive dispel; most removed first in each.
+  const isOff = g => !!(DP.debuffs[g] || {}).offensive;
+  const cols = Object.keys(totals).sort((a, b) => isOff(a) - isOff(b) || totals[b] - totals[a]);
   const nm = g => (DP.debuffs[g] || {}).name || g;
   if (!cols.length) {
     $("dispels").innerHTML = `<tr><td class="empty">No {{class}} dispels in this view.</td></tr>`;
@@ -1522,7 +1531,7 @@ function renderDispels() {
     let h = `<thead><tr class="cols"><th class="name">Name</th>` + cols.map(g => {
       const d = DP.debuffs[g] || {};
       const pic = d.src ? `<img src="${esc(d.src)}" alt="">` : `<span class="ab">${esc(nm(g).slice(0, 2))}</span>`;
-      return `<th class="icon"><a class="dbf" data-dbf="${esc(g)}" href="https://www.wowhead.com/classic/spell=${encodeURIComponent(g)}" ` +
+      return `<th class="icon${isOff(g) ? " off" : ""}"><a class="dbf" data-dbf="${esc(g)}" href="https://www.wowhead.com/classic/spell=${encodeURIComponent(g)}" ` +
         `target="_blank" rel="noopener">${pic}</a></th>`;
     }).join("") + `<th>Total</th></tr></thead><tbody>`;
     const maxOf = c => Math.max(...ids.map(i => ((S[i] || {}).by || {})[c] || 0));
@@ -1530,11 +1539,11 @@ function renderDispels() {
       const by = (S[id] || {}).by || {}, tot = (S[id] || {}).removed || 0;
       h += `<tr>${nameCell(id)}` + cols.map(c => {
         const n = by[c] || 0;
-        return `<td class="${n ? (n === maxOf(c) ? "best" : "") : "zero"}"${n ? ` data-deb="${esc(c)}" data-dpid="${esc(id)}"` : ""}>${n}</td>`;
+        return `<td class="${n ? (n === maxOf(c) ? "best" : "") : "zero"}${isOff(c) ? " off" : ""}"${n ? ` data-deb="${esc(c)}" data-dpid="${esc(id)}"` : ""}>${n}</td>`;
       }).join("") + `<td class="dsum ${tot ? "" : "zero"}">${tot}</td></tr>`;
     });
     const all = cols.reduce((s, c) => s + totals[c], 0);
-    h += `</tbody><tfoot><tr><td class="name">Total</td>` + cols.map(c => `<td>${totals[c]}</td>`).join("") + `<td>${all}</td></tr></tfoot>`;
+    h += `</tbody><tfoot><tr><td class="name">Total</td>` + cols.map(c => `<td${isOff(c) ? ' class="off"' : ""}>${totals[c]}</td>`).join("") + `<td>${all}</td></tr></tfoot>`;
     $("dispels").innerHTML = h;
   }
 

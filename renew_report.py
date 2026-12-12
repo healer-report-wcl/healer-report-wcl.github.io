@@ -75,7 +75,10 @@ PROFILES = {
             ("Abolish Disease", "Abolish Disease", {552: 1}),
             ("Cure Disease", "Cure Disease", {528: 1}),
         ],
+        # Dispel Magic cast on an enemy (to strip a buff) gets its own column.
+        "offensive": {"Dispel Magic": "Offensive Dispel"},
         "utility": [
+            ("Offensive Dispel", "Off. Dispel", {527: 1, 988: 2}),
             ("Fear Ward", "Fear Ward", {6346: 1}),
             ("Power Infusion", "PI", {10060: 1}),
             ("Inner Focus", "Inner Focus", {14751: 1}),
@@ -127,13 +130,14 @@ PROFILES = {
 def use_profile(cls):
     """Point the module's class globals at one profile."""
     global CLASS, SPELL, TRACKED, TRACKED_INDEX, RANK_OF, RENEW_MS, CROSS_SPELLS, CLUTCH_HARD, CLUTCH_INSTANT, CLUTCH_SPECIAL
-    global DISPELS, TARGET_ONLY, DISPEL_TARGETS, SPELL_TARGETS, HARD_CASTS, HARD_DONE, ALL_CASTS
+    global DISPELS, TARGET_ONLY, OFFENSIVE, DISPEL_TARGETS, SPELL_TARGETS, HARD_CASTS, HARD_DONE, ALL_CASTS
     p = PROFILES[cls]
     CLASS, SPELL, RENEW_MS = cls, p["hot"], p["hot_ms"]
     TRACKED = p["tracked"] + p.get("dispels", []) + p.get("utility", [])
     DISPELS = {name for name, _, _ in p.get("dispels", [])}
     # Columns whose hover card counts casts per target and which stay out of the heatmap.
     TARGET_ONLY = DISPELS | {name for name, _, _ in p.get("utility", [])}
+    OFFENSIVE = p.get("offensive", {})  # dispel spell -> its column when cast on an enemy
     DISPEL_TARGETS = {}  # fight -> caster -> dispel column -> target -> casts, filled by collect()
     SPELL_TARGETS = {}   # fight -> caster -> target -> spell name -> casts (heatmap hover cards)
     HARD_CASTS = {}      # fight -> caster -> spell name -> [started, cancelled] (Overview's Cancelled column)
@@ -313,6 +317,8 @@ def collect(host, code, fight_id, key):
             if fid is None or name not in TRACKED_INDEX or src not in casts[fid]:
                 continue
             ALL_CASTS.setdefault(src, []).append(ts)
+            if name in OFFENSIVE and ev.get("targetIsFriendly") is False:  # Dispel Magic on an enemy
+                name = OFFENSIVE[name]
             guid = ability.get("guid")
             rank = RANK_OF.get(guid)
             col = "%s|%s" % (name, rank if rank else "id%s" % guid)
@@ -1825,17 +1831,26 @@ def collect_dispels(host, code, key, meta, fights, priests, comp, scopes):
                 present.setdefault(pf.get("id"), set()).add(a["id"])
 
     # 1. Removals. by_key: (target, debuff) -> [(time, remover)] for every remover, any class.
+    # Offensive dispels (an enemy's buff removed) get their own columns, marked "offensive";
+    # they stay out of the own-group checks below, which are about the raid's debuffs.
     can, info, mine, by_key = set(), {}, [], {}
     for ev in pull_events(host, code, key, "dispels", first, last, hostility=0):
         ab, ex = ev.get("ability", {}), ev.get("extraAbility", {})
-        if ev.get("type") != "dispel" or ev.get("isBuff") or ev.get("targetIsFriendly") is False:
+        if ev.get("type") != "dispel":
             continue
         g, src, tgt, ts = ex.get("guid"), ev.get("sourceID"), ev.get("targetID"), ev["timestamp"]
-        by_key.setdefault((tgt, g), []).append((ts, src))
+        offensive = bool(ev.get("isBuff")) or ev.get("targetIsFriendly") is False
+        if not offensive:
+            by_key.setdefault((tgt, g), []).append((ts, src))
         if ab.get("name") not in DISPELS or ab.get("guid") in NOT_DISPELS or cls_of.get(src) != CLASS:
             continue
-        can.add(g)
-        info[g] = {"name": ex.get("name", "?"), "icon": ex.get("abilityIcon", "")}
+        if offensive:
+            if ev.get("targetIsFriendly") is not False:  # a buff taken off a friendly (mind control): skip
+                continue
+            info[g] = {"name": ex.get("name", "?"), "icon": ex.get("abilityIcon", ""), "offensive": True}
+        else:
+            can.add(g)
+            info[g] = {"name": ex.get("name", "?"), "icon": ex.get("abilityIcon", "")}
         if src in priests:
             mine.append((ts, src, tgt, g))
 
@@ -1878,6 +1893,8 @@ def collect_dispels(host, code, key, meta, fights, priests, comp, scopes):
     for ev in pull_events(host, code, key, "casts", first, last, sourceclass=CLASS, filter=flt):
         src, tgt, ts = ev.get("sourceID"), ev.get("targetID"), ev["timestamp"]
         if ev.get("type") != "cast" or src not in priests or ev.get("ability", {}).get("guid") in NOT_DISPELS:
+            continue
+        if ev.get("targetIsFriendly") is False:  # offensive dispel: not a choice between groups
             continue
         fid = fight_at(ts)
         if fid is None or tgt is None:
@@ -1933,7 +1950,7 @@ def collect_dispels(host, code, key, meta, fights, priests, comp, scopes):
     tgts = {t for _, _, t, _ in mine}
     return {"debuffs": {str(g): v for g, v in info.items()}, "grace": DISPEL_GRACE_MS,
             "names": {str(a["id"]): a["name"] for a in meta.get("friendlies", []) + meta.get("friendlyPets", [])
-                      if a["id"] in tgts}}
+                      + meta.get("enemies", []) + meta.get("enemyPets", []) if a["id"] in tgts}}
 
 
 def merge_cross(parts):

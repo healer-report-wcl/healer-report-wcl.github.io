@@ -133,6 +133,12 @@
   "effect": "Magical damage taken is increased by 100%.",
   "type": "Curse"
  },
+ "19714": {
+  "desc": "Reduces the magical damage taken by the caster by 50% for 30 sec.",
+  "effect": "Magical damage taken is reduced by 50%.",
+  "secs": 30,
+  "type": "Magic"
+ },
  "19716": {
   "desc": "Reduces healing effects for nearby enemies by 75% for 5 min.",
   "effect": "Healing effects reduced by 75%.",
@@ -142,6 +148,11 @@
   "desc": "Utters a word of darkness, inflicting Shadow damage to an enemy every 3 sec. for 18 sec.",
   "effect": "Shadow damage inflicted every 3 sec.",
   "secs": 18,
+  "type": "Magic"
+ },
+ "19837": {
+  "desc": "Places a Blessing on the friendly target, increasing melee attack power by 115 for 5 min. \u00a0Players may only have one Blessing on them per Paladin at any one time.",
+  "effect": "Increases melee attack power by 115.",
   "type": "Magic"
  },
  "20294": {
