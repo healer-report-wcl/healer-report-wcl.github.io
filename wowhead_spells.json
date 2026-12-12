@@ -22,6 +22,12 @@
   "effect": "Increases physical damage taken by 8.",
   "type": "Disease"
  },
+ "11672": {
+  "desc": "Corrupts the target, causing 666 Shadow damage over 18 sec.",
+  "effect": "111 Shadow damage every 3 seconds.",
+  "secs": 18,
+  "type": "Magic"
+ },
  "11722": {
   "desc": "Curses the target for 5 min, reducing Fire and Frost resistances by 75 and increasing Fire and Frost damage taken by 10%. \u00a0Only one Curse per Warlock can be active on any one target.",
   "effect": "Reduces Fire and Frost resistances by 75. \u00a0Increases Fire and Frost damage taken by 10%.",
@@ -37,6 +43,11 @@
   "desc": "Transforms the enemy into a sheep, forcing it to wander around for up to 50 sec. \u00a0While wandering, the sheep cannot attack or cast spells but will regenerate very quickly. \u00a0Any damage will transform the target back into its normal form. \u00a0Only one target can be polymorphed at a time. \u00a0Only works on Beasts, Humanoids and Critters.",
   "effect": "Cannot attack or cast spells. \u00a0Increased regeneration.",
   "secs": 50,
+  "type": "Magic"
+ },
+ "14325": {
+  "desc": "Places the Hunter's Mark on the target, increasing the Ranged Attack Power of all attackers against that target by 110. \u00a0In addition, the target of this ability can always be seen by the hunter whether it stealths or turns invisible. \u00a0The target also appears on the mini-map. \u00a0Lasts for 2 min.",
+  "effect": "All attackers gain 110 Ranged Attack Power against this target.",
   "type": "Magic"
  },
  "14327": {
@@ -284,10 +295,28 @@
   "secs": 10,
   "type": "Poison"
  },
+ "26069": {
+  "desc": "Silences nearby enemies, preventing them from casting spells for 10 sec.",
+  "effect": "Cannot cast spells.",
+  "secs": 10,
+  "type": "Magic"
+ },
+ "26070": {
+  "desc": "Strikes fear in an enemy, causing it to flee in terror for up to 8 sec. Only 1 target can be feared at a time.",
+  "effect": "Fleeing in fear.",
+  "secs": 8,
+  "type": "Magic"
+ },
  "26071": {
   "desc": "Entangles an enemy in roots, inflicting Nature damage every 3 sec. and immobilizing it for up to 15 sec.",
   "effect": "Immobilized.\nNature damage inflicted every 3 sec.",
   "secs": 15,
+  "type": "Magic"
+ },
+ "26072": {
+  "desc": "Reduces nearby enemies' chance to hit by 85% for 12 sec.",
+  "effect": "Chance to hit reduced by 85%.",
+  "secs": 12,
   "type": "Magic"
  },
  "26078": {
@@ -371,6 +400,11 @@
   "effect": "Drains 1750 to 2250 health and heals Sapphiron for 3500 to 4500 every 3 sec.",
   "secs": 12,
   "type": "Curse"
+ },
+ "2855": {
+  "desc": "Detects beneficial magic effects on the target for 2 min.",
+  "effect": "Magic detection.",
+  "type": "Magic"
  },
  "28732": {
   "desc": "Sacrifices self, prevents and removes enrage. Silences nature spells for 30 sec. \u00a0Reduces casting speed by 25%.",
