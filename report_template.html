@@ -68,6 +68,23 @@
   .section.sub-head { font-size: 18px; font-weight: 600; color: #ddd6fe; padding-bottom: 7px; }
   .section.sub-head::after { right: auto; width: 56px; height: 2px; background: var(--accent); }
   .hint { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+  /* HoT overwrite timing: histogram and grace slider */
+  .ow-box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 12px; margin: 0 0 18px; max-width: 900px; }
+  .ow-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 12px; font-size: 14px; }
+  .ow-grace { display: flex; align-items: center; gap: 10px; color: var(--text); }
+  .ow-grace input { width: 200px; accent-color: var(--accent); }
+  .ow-grace b { min-width: 3.2em; font-variant-numeric: tabular-nums; }
+  .ow-note { color: var(--muted); font-size: 13px; }
+  .ow-tools select { margin-left: auto; background: #000; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font: inherit; }
+  .ow-title { color: var(--muted); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; }
+  .ow-hist svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .ow-hist .lbl { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .ow-hist .val { fill: var(--text); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ow-hist .bar:hover rect { filter: brightness(1.25); }
+  .ow-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+  .ow-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .ow-legend i.o { background: var(--accent); } .ow-legend i.s { background: var(--blue); }
+  .ow-legend i.g { background: repeating-linear-gradient(45deg, #ffffff30 0 2px, transparent 2px 5px); border: 1px solid #ffffff30; }
   .scopes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
   .scopes button { background: var(--panel); color: var(--muted); border: 1px solid var(--line);
                    border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 14px; cursor: pointer; }
@@ -365,10 +382,25 @@
   <div class="section renew-head">{{HOT}}</div>
   <p class="hint">When a {{class}} puts {{HOT}} on a target that already has another {{class}}'s, the old one is replaced:
     that's an overwrite (if the log shows them stacking instead, these stay at zero).
+    Overwrites and refreshes in a {{HOT}}'s first or last few moments aren't counted: at the start both were cast at about the same time,
+    at the end the old one was about to drop anyway. Set how long that grace period is with the slider; the tables below follow it.
     <b>Overwrote</b> counts a {{class}}'s {{HOTs}} that replaced another {{class}}'s, <b>Refreshed own</b> those that replaced their own,
     and <b>Time cut</b> is how much of the replaced {{HOTs}}' {{HOT_SECS}} seconds was thrown away.
     A <b>zero-heal</b> {{HOT}} healed for nothing: every tick was overhealing, or it was gone before it ticked{{HOT_EXTRA}}.
     Same view buttons as above.</p>
+  <div class="ow-box" id="ow-box">
+    <div class="ow-tools">
+      <label class="ow-grace">Grace period
+        <input type="range" id="ow-grace" min="0" max="3000" step="250" aria-describedby="ow-grace-note">
+        <b id="ow-grace-v"></b></label>
+      <span class="ow-note" id="ow-grace-note"></span>
+      <select id="ow-who" aria-label="Whose overwrites"></select>
+    </div>
+    <div class="ow-title">When {{HOTs}} were overwritten: seconds into the old {{HOT}}</div>
+    <div class="ow-hist" id="ow-hist"></div>
+    <div class="ow-legend"><span><i class="o"></i>Overwrote another {{class}}'s</span><span><i class="s"></i>Refreshed own</span>
+      <span><i class="g"></i>Inside the grace period: not counted</span></div>
+  </div>
   <div class="scroll"><table id="renew"></table></div>
 
   <div class="section sub-head">{{HOT}} Overwrites</div>
@@ -659,10 +691,93 @@ function nameCell(id) {
   return `<td class="name">${badge}${esc(D.names[id] || id)}</td>`;
 }
 
+// HoT overwrite grace period (ms, from the slider) and whose overwrites the histogram shows.
+let owGrace = null, owWho = "all";
+
+// The overwrite columns and the matrix, recounted from each overwrite's timing for the
+// current grace: an overwrite counts only between `grace` and `HoT length - grace` into the old HoT.
+function owCount(R) {
+  if (!R.events) return R;  // older pages: counts as built
+  const hot = D.cls.hotMs || 15000, g = owGrace;
+  const blank = () => ({renews: 0, ticks: 0, zero: 0, heal: 0, overheal: 0});
+  const players = {}, matrix = {};
+  for (const [id, s] of Object.entries(R.players))
+    players[id] = {...s, overwroteOther: 0, overwroteOwn: 0, overwritten: 0, cutMs: 0};
+  const P = id => players[id] || (players[id] = {...blank(), overwroteOther: 0, overwroteOwn: 0, overwritten: 0, cutMs: 0});
+  R.events.forEach(([a, b, t]) => {
+    if (g && (t < g || t > hot - g)) return;
+    const pa = P(a);
+    if (a === b) pa.overwroteOwn++; else { pa.overwroteOther++; P(b).overwritten++; }
+    pa.cutMs += Math.max(0, hot - t);
+    const row = matrix[a] || (matrix[a] = {});
+    row[b] = (row[b] || 0) + 1;
+  });
+  return {players, matrix};
+}
+
+// Histogram: overwrites by how many seconds into the old HoT they came, 1 s buckets,
+// split into overwrote-another and refreshed-own; the grace period at each end is hatched.
+function renderOwHist(R) {
+  const box = $("ow-box");
+  if (!box) return;
+  if (!R.events) { box.hidden = true; return; }
+  box.hidden = false;
+  const hot = D.cls.hotMs || 15000, secs = Math.round(hot / 1000), g = owGrace;
+  const slider = $("ow-grace");
+  if (+slider.value !== g) slider.value = g;
+  $("ow-grace-v").textContent = g / 1000 + " s";
+  // Whose overwrites: everyone, or one {{class}} (as the one doing the overwriting).
+  const who = [...new Set(R.events.map(e => e[0]))].filter(id => D.names[id])
+    .sort((a, b) => D.names[a].localeCompare(D.names[b]));
+  if (owWho !== "all" && !who.includes(owWho)) owWho = "all";
+  $("ow-who").innerHTML = `<option value="all">All {{classes}}</option>` +
+    who.map(id => `<option value="${esc(id)}"${id === owWho ? " selected" : ""}>${esc(D.names[id])}</option>`).join("");
+  const ev = R.events.filter(e => owWho === "all" || e[0] === owWho);
+  const other = Array(secs).fill(0), own = Array(secs).fill(0);
+  ev.forEach(([a, b, t]) => { const i = Math.min(secs - 1, Math.max(0, Math.floor(t / 1000))); (a === b ? own : other)[i]++; });
+  const kept = ev.filter(e => !g || (e[2] >= g && e[2] <= hot - g)).length;
+  $("ow-grace-note").textContent = ev.length
+    ? `${kept} of ${ev.length} overwrite${ev.length === 1 ? "" : "s"} counted` +
+      (g ? ` · ignoring the first and last ${(g / 1000).toString()} s` : " · nothing ignored")
+    : "No overwrites in this view";
+  const W = 860, H = 190, L = 34, B = 24, T = 16, cw = (W - L) / secs;
+  const max = Math.max(1, ...other.map((v, i) => v + own[i]));
+  const step = max <= 5 ? 1 : max <= 12 ? 2 : max <= 30 ? 5 : max <= 60 ? 10 : Math.ceil(max / 5 / 10) * 10;
+  const y = v => T + (H - T - B) * (1 - v / max);
+  const xs = ms => L + (W - L) * ms / hot;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Overwrites by seconds into the old {{HOT}}">` +
+    `<defs><pattern id="owHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
+    `<rect width="2.2" height="6" fill="#ffffff22"/></pattern></defs>`;
+  for (let v = 0; v <= max; v += step)
+    s += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#ffffff12"/><text class="lbl" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  if (g) {  // grace period at both ends
+    s += `<rect x="${xs(0)}" y="${T - 6}" width="${xs(g) - xs(0)}" height="${H - T - B + 6}" fill="url(#owHatch)"/>` +
+      `<rect x="${xs(hot - g)}" y="${T - 6}" width="${xs(hot) - xs(hot - g)}" height="${H - T - B + 6}" fill="url(#owHatch)"/>` +
+      `<line x1="${xs(g)}" x2="${xs(g)}" y1="${T - 6}" y2="${H - B}" stroke="#ffffff55" stroke-dasharray="3 3"/>` +
+      `<line x1="${xs(hot - g)}" x2="${xs(hot - g)}" y1="${T - 6}" y2="${H - B}" stroke="#ffffff55" stroke-dasharray="3 3"/>`;
+  }
+  for (let i = 0; i < secs; i++) {
+    const x = L + i * cw + 3, w = cw - 6, o = other[i], m = own[i];
+    // A bucket is dimmed when it lies wholly inside the grace period.
+    const out = (i + 1) * 1000 <= g || i * 1000 >= hot - g;
+    const tip = `${i}–${i + 1} s into the old {{HOT}}: ${o} overwrote another {{class}}'s, ${m} refreshed own` + (out ? " (not counted)" : "");
+    s += `<g class="bar" opacity="${out ? 0.35 : 1}"><title>${esc(tip)}</title>` +
+      `<rect x="${L + i * cw}" y="${T - 6}" width="${cw}" height="${H - T - B + 6}" fill="transparent"/>` +
+      (o ? `<rect x="${x}" y="${y(o)}" width="${w}" height="${y(0) - y(o)}" rx="2" fill="var(--accent)"/>` : "") +
+      (m ? `<rect x="${x}" y="${y(o + m)}" width="${w}" height="${y(o) - y(o + m)}" rx="2" fill="var(--blue)"/>` : "") +
+      (o + m ? `<text class="val" x="${x + w / 2}" y="${y(o + m) - 4}" text-anchor="middle">${o + m}</text>` : "") + `</g>`;
+  }
+  for (let i = 0; i <= secs; i++)
+    s += `<text class="lbl" x="${L + i * cw}" y="${H - 6}" text-anchor="middle">${i}</text>`;
+  $("ow-hist").innerHTML = s + `</svg>`;
+}
+
 function renderRenew() {
   if (!$("renew")) return;  // no HoT section on this page
   const sc = D.scopes[scopeIx];
-  const R = (sc.renew || {players: {}, matrix: {}});
+  if (owGrace == null) owGrace = (D.cls || {}).graceMs ?? 1000;
+  renderOwHist(sc.renew || {});
+  const R = owCount(sc.renew || {players: {}, matrix: {}});
   const pct = (a, b) => (b ? 100 * a / b : 0);
   const rows = Object.entries(R.players).filter(([, s]) => s.renews || s.ticks || s.overwritten).map(([id, s]) => ({
     id, name: D.names[id] || id, ...s,
@@ -1744,6 +1859,10 @@ $("hmode").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   heatMode = b.dataset.m; renderHeat();
 };
+if ($("ow-grace")) {
+  $("ow-grace").oninput = e => { owGrace = +e.target.value; renderRenew(); };
+  $("ow-who").onchange = e => { owWho = e.target.value; renderRenew(); };
+}
 $("hmetric").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   heatMetric = b.dataset.k; renderHeat();

@@ -380,7 +380,7 @@ def collect_renew(host, code, key, fights, priests):
     windows = [(f["start_time"], f["end_time"], f["id"]) for f in fights]
     first, last = windows[0][0], windows[-1][1]
     if not SPELL:  # this class has no HoT section
-        return {f["id"]: {"players": {}, "matrix": {}} for f in fights}
+        return {f["id"]: {"players": {}, "matrix": {}, "events": []} for f in fights}
 
     def fight_at(ts):
         return next((i for s, e, i in windows if s <= ts <= e), None)
@@ -390,6 +390,7 @@ def collect_renew(host, code, key, fights, priests):
     buffs = pull_events(host, code, key, "buffs", max(0, first - RENEW_MS), last, filter=flt)
     heals = pull_events(host, code, key, "healing", first, last, filter=flt)
 
+    out = {f["id"]: {"players": {}, "matrix": {}, "events": []} for f in fights}
     apps, active, removed = [], {}, {}  # removed: target -> (ts, app) of the last removal
     for ev in buffs:
         kind, src, tgt, ts = ev.get("type"), ev.get("sourceID"), ev.get("targetID"), ev.get("timestamp")
@@ -414,6 +415,14 @@ def collect_renew(host, code, key, fights, priests):
                     victim = rapp
             app = {"src": src, "tgt": tgt, "start": ts, "end": None, "fight": fight_at(ts),
                    "by": None, "cut": 0, "overwrote": None, "heal": 0, "overheal": 0, "ticks": 0}
+            # Every overwrite with how far into the old HoT it came, for the page's histogram
+            # and grace slider (which recount the table and matrix live).
+            if victim and app["fight"] is not None:
+                out[app["fight"]]["events"].append([src, victim["src"], ts - victim["start"]])
+            # Not counted: replacing a HoT in its first second (both cast at about the same
+            # time, no chance to see the other one) or its last second (about to drop anyway).
+            if victim and not OVERWRITE_GRACE_MS <= ts - victim["start"] <= RENEW_MS - OVERWRITE_GRACE_MS:
+                victim = None
             if victim:
                 victim["by"] = src
                 victim["cut"] = max(0, RENEW_MS - (ts - victim["start"]))
@@ -425,7 +434,6 @@ def collect_renew(host, code, key, fights, priests):
     by_pair = {}
     for app in apps:
         by_pair.setdefault((app["src"], app["tgt"]), []).append(app)
-    out = {f["id"]: {"players": {}, "matrix": {}} for f in fights}
 
     def stats(fid, pid):
         return out[fid]["players"].setdefault(pid, dict.fromkeys(RENEW_STATS, 0))
@@ -471,10 +479,14 @@ def collect_renew(host, code, key, fights, priests):
     return out
 
 
+OVERWRITE_GRACE_MS = 1000  # overwrites in a HoT's first or last second are not counted
+
+
 def merge_renew(parts):
     """Add up renew stats (players and matrix) from several fights or views."""
-    players, matrix = {}, {}
+    players, matrix, events = {}, {}, []
     for part in parts:
+        events += part.get("events", [])
         for pid, st in part["players"].items():
             acc = players.setdefault(pid, dict.fromkeys(RENEW_STATS, 0))
             for k in RENEW_STATS:
@@ -483,7 +495,7 @@ def merge_renew(parts):
             acc = matrix.setdefault(ow, {})
             for victim, n in row.items():
                 acc[victim] = acc.get(victim, 0) + n
-    return {"players": players, "matrix": matrix}
+    return {"players": players, "matrix": matrix, "events": events}
 
 
 # Auras that only reach the caster's own party (5 players): if caster X's aura
@@ -2094,7 +2106,9 @@ def collect_tables(host, code, key, meta, fights, single, priests, casts, spells
         "classIcon": icon_data_uri(ACTOR_ICON_URL, CLASS + ".jpg"),
         "scopes": [dict(sc, players={str(k): v for k, v in sc["players"].items()},
                         renew={"players": {str(k): v for k, v in sc["renew"]["players"].items()},
-                               "matrix": sc["renew"]["matrix"]})
+                               "matrix": sc["renew"]["matrix"],
+                               # [overwriter, overwritten, ms into the old HoT]; ids as strings
+                               "events": [[str(a), str(b), t] for a, b, t in sc["renew"].get("events", [])]})
                    for sc in scopes],
     }
 
@@ -2551,7 +2565,8 @@ def build_page(host, code, key, url, fight_id, comp_path, use_comp, shared):
         for it in data["trinkets"]["items"].values():
             it["src"] = icon_data_uri(SPELL_ICON_URL, it["icon"])
     p = PROFILES[CLASS]
-    data["cls"] = {"name": CLASS, "trinkets": CLASS in TRINKET_CLASSES, "hot": SPELL, "hotSecs": RENEW_MS // 1000, "color": p["color"],
+    data["cls"] = {"name": CLASS, "trinkets": CLASS in TRINKET_CLASSES, "hot": SPELL, "hotSecs": RENEW_MS // 1000,
+                   "hotMs": RENEW_MS, "graceMs": OVERWRITE_GRACE_MS, "color": p["color"],
                    "tracked": [n for n, _, _ in p["tracked"]], "cross": list(CROSS_SPELLS),
                    "dispels": sorted(DISPELS), "targetOnly": sorted(TARGET_ONLY)}
     data["pages"] = [{"name": c, "href": PAGE_FILE[c]} for c in PAGES]
