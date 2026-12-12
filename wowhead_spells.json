@@ -251,6 +251,11 @@
   "secs": 10,
   "type": "Poison"
  },
+ "25164": {
+  "effect": "Attack speed increased by 50%.\nMovement speed increased by 40%.",
+  "secs": 30,
+  "type": "Magic"
+ },
  "25311": {
   "desc": "Corrupts the target, causing 822 Shadow damage over 18 sec.",
   "effect": "137 Shadow damage every 3 seconds.",
