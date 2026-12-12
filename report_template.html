@@ -42,6 +42,10 @@
   .toptip .tt-r { display: grid; grid-template-columns: 14px minmax(0, 1fr) 70px 50px 34px; align-items: center; gap: 8px; padding: 3px 0; }
   .toptip .tt-i { color: #5c5c6e; font-size: 11px; text-align: right; }
   .toptip .tt-n { color: var(--cc, var(--text)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Overwrite histogram card: "A → B" pairs need the room, so it is wider with a shorter bar. */
+  .toptip.ow { width: 380px; }
+  .toptip.ow .tt-r { grid-template-columns: 14px minmax(0, 1fr) 46px 26px 34px; }
+  .toptip.ow .tt-desc { font-weight: 400; color: var(--muted); }
   .toptip .tt-b { height: 5px; background: #1c1c28; border-radius: 3px; overflow: hidden; }
   .toptip .tt-b i { display: block; height: 100%; background: linear-gradient(90deg, #7c5cf0, var(--accent)); }
   .toptip .tt-v { text-align: right; font-variant-numeric: tabular-nums; }
@@ -760,8 +764,8 @@ function renderOwHist(R) {
     const x = L + i * cw + 3, w = cw - 6, o = other[i], m = own[i];
     // A bucket is dimmed when it lies wholly inside the grace period.
     const out = (i + 1) * 1000 <= g || i * 1000 >= hot - g;
-    const tip = `${i}–${i + 1} s into the old {{HOT}}: ${o} overwrote another {{class}}'s, ${m} refreshed own` + (out ? " (not counted)" : "");
-    s += `<g class="bar" opacity="${out ? 0.35 : 1}"><title>${esc(tip)}</title>` +
+    // Hover card (owShow): who overwrote whom in this second.
+    s += `<g class="bar" data-b="${i}" opacity="${out ? 0.35 : 1}">` +
       `<rect x="${L + i * cw}" y="${T - 6}" width="${cw}" height="${H - T - B + 6}" fill="transparent"/>` +
       (o ? `<rect x="${x}" y="${y(o)}" width="${w}" height="${y(0) - y(o)}" rx="2" fill="var(--accent)"/>` : "") +
       (m ? `<rect x="${x}" y="${y(o + m)}" width="${w}" height="${y(o) - y(o + m)}" rx="2" fill="var(--blue)"/>` : "") +
@@ -1231,7 +1235,40 @@ function topTipInit() {
     h += `<div class="tt-f">${d.offensive ? "Enemy buff · stripped" : "Removed"} ${n} time${n === 1 ? "" : "s"} by {{classes}} in this view · click for Wowhead</div>`;
     tip.innerHTML = h; place(el);
   };
+  // Overwrite histogram bar: who overwrote whom in that second (one {{class}}'s only when the
+  // picker has one selected), most first.
+  const owShow = el => {
+    const R = D.scopes[scopeIx].renew || {}, i = +el.dataset.b;
+    const hot = D.cls.hotMs || 15000, g = owGrace;
+    const ev = (R.events || []).filter(e => (owWho === "all" || e[0] === owWho) &&
+      Math.min(Math.round(hot / 1000) - 1, Math.floor(e[2] / 1000)) === i);
+    const pairs = {};
+    ev.forEach(([a, b]) => { const k = a + ">" + b; pairs[k] = (pairs[k] || 0) + 1; });
+    const rows = Object.entries(pairs).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+    const kept = ev.filter(e => !g || (e[2] >= g && e[2] <= hot - g)).length;
+    const nm = id => esc(D.names[id] || "?");
+    let h = `<div class="tt-h"><b>${i}–${i + 1} s</b> into the old {{HOT}}` +
+      (owWho === "all" ? "" : ` · <b>${nm(owWho)}</b>`) + `</div>` +
+      `<div class="tt-oh"><b>${ev.length}</b> overwrite${ev.length === 1 ? "" : "s"}` +
+      (ev.length ? (kept === ev.length ? " · all counted" : kept ? ` · ${kept} counted, ${ev.length - kept} inside the grace period`
+        : " · inside the grace period: not counted") : "") + `</div>`;
+    if (!ev.length) h += `<div class="tt-f">No overwrites in this second.</div>`;
+    else {
+      const top = rows.slice(0, 10), max = top[0][1];
+      h += `<div class="tt-sub">Who overwrote whom</div>` + top.map(([k, n], j) => {
+        const [a, b] = k.split(">");
+        const who = a === b ? `${nm(a)} <span class="tt-desc">refreshed own</span>` : `${nm(a)} → ${nm(b)}`;
+        return `<div class="tt-r"><span class="tt-i">${j + 1}</span><span class="tt-n">${who}</span>` +
+          `<span class="tt-b"><i style="width:${(100 * n / max).toFixed(1)}%"></i></span>` +
+          `<span class="tt-v">${n}</span><span class="tt-p">${(100 * n / ev.length).toFixed(0)}%</span></div>`;
+      }).join("");
+      if (rows.length > top.length) h += `<div class="tt-f">and ${rows.length - top.length} more pair${rows.length - top.length === 1 ? "" : "s"}</div>`;
+    }
+    tip.innerHTML = h; place(el);
+  };
   const show = td => {
+    tip.classList.toggle("ow", td.dataset.b != null);
+    if (td.dataset.b != null) return owShow(td);
     if (td.dataset.dbf) return debuffShow(td);
     if (td.dataset.deb) return dispShow(td);
     if (td.dataset.src) return heatShow(td);
@@ -1269,9 +1306,9 @@ function topTipInit() {
     place(td);
   };
   let cur = null;
-  ["table", "heats", "dispels"].forEach(id => {
+  ["table", "heats", "dispels", "ow-hist"].filter(id => $(id)).forEach(id => {
     $(id).addEventListener("mouseover", e => {
-      const td = e.target.closest("td[data-top], .hcell[data-src], td[data-deb], a[data-dbf]");
+      const td = e.target.closest("td[data-top], .hcell[data-src], td[data-deb], a[data-dbf], .bar[data-b]");
       if (td === cur) return;
       cur = td;
       if (td) show(td); else tip.hidden = true;
@@ -1280,7 +1317,7 @@ function topTipInit() {
   });
   // Touch screens: tap a number to open its card, tap elsewhere to close it.
   document.addEventListener("click", e => {
-    const td = e.target.closest("#table td[data-top], #heats .hcell[data-src], #dispels td[data-deb]");
+    const td = e.target.closest("#table td[data-top], #heats .hcell[data-src], #dispels td[data-deb], #ow-hist .bar[data-b]");
     if (td) { cur = td; show(td); } else if (!e.target.closest(".toptip")) { cur = null; tip.hidden = true; }
   });
   addEventListener("scroll", () => { if (!tip.hidden && cur) show(cur); }, {passive: true});
