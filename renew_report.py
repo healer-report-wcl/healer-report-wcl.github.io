@@ -1965,6 +1965,166 @@ def collect_dispels(host, code, key, meta, fights, priests, comp, scopes):
                       + meta.get("enemies", []) + meta.get("enemyPets", []) if a["id"] in tgts}}
 
 
+# Power Word: Shield section (priest page).
+SHIELD_SPELL = "Power Word: Shield"
+SHIELD_BASE = {17: 44, 592: 88, 600: 158, 3747: 234, 6065: 301, 6066: 381,  # spell id -> base absorb
+               10898: 484, 10899: 605, 10900: 763, 10901: 942}
+SHIELD_MS = 30000          # how long a shield lasts
+TANKS = 6                # tanks: the players who took the most damage over the whole log
+NEEDED_LOW_PCT = 30        # a tank under this much health needed the shield...
+NEEDED_LOW_BEFORE_MS = 3000   # ...from this long before the cast until the shield was gone
+NEEDED_SHOUT_BEFORE_MS = 5000  # Challenging Shout / Roar this long before the cast (or while it was up)
+SHIELD_POP_MS = 150        # gone this soon after its last absorb: the shield broke
+# Debuffs that cut healing taken: found from each debuff's Wowhead text; these names count even
+# when Wowhead can't be reached.
+HEAL_CUT_NAMES = {"Mortal Strike", "Mortal Wound", "Mortal Cleave", "Necrotic Poison", "Veil of Shadow",
+                  "Brood Affliction: Green", "Wound Poison"}
+
+
+def collect_shields(host, code, key, meta, fights, priests, comp):
+    """Power Word: Shield: who the shields went on and whether they did anything.
+
+    Tanks are the TANKS players who took the most damage (absorbed damage included) over all the
+    log's pulls; they count as tanks in every pull. A shield on a tank was needed when, while it was up (health: from
+    NEEDED_LOW_BEFORE_MS before the cast), the tank had a debuff that cuts healing, dropped under
+    NEEDED_LOW_PCT, or cast Challenging Shout or Challenging Roar (from NEEDED_SHOUT_BEFORE_MS before the cast).
+    Every shield's absorbs are summed and its end noted: broken ("pop"), ran its 30 s ("exp"),
+    gone early ("early": died, dispelled, cancelled) or still up when the pull ended ("fight").
+    Returns {"list": [shield], "tanks": [[id, damage taken]], ...}; the page counts them per view.
+    """
+    import bisect, re
+    cut_re = re.compile(r"\bheal(?:ing|ed|s)?\b[^.]*\b(?:reduc|decreas|lower)", re.I)
+    roster = {int(p): v for p, v in comp["roster"].items()}
+    windows = [(f["start_time"], f["end_time"], f["id"]) for f in fights]
+    starts = [w[0] for w in windows]
+    first, last = windows[0][0], windows[-1][1]
+
+    def fight_of(ts):
+        i = bisect.bisect_right(starts, ts) - 1
+        return windows[i] if i >= 0 and ts <= windows[i][1] else None
+
+    # 1. Tanks: picked once for the whole log, used for every pull.
+    dmg, heal = hp_events(host, code, key, first, last)
+    taken = {}
+    for ev in dmg:
+        t = ev.get("targetID")
+        if t in roster and ev.get("type") == "damage" and fight_of(ev["timestamp"]):
+            taken[t] = taken.get(t, 0) + ev.get("amount", 0) + ev.get("absorbed", 0)
+    tank_rank = sorted(taken.items(), key=lambda kv: -kv[1])[:TANKS]
+    tank_ids = {t for t, _ in tank_rank}
+
+    # 2. Shields: one at a time per target (Weakened Soul), from applied to gone.
+    shields, open_ = [], {}
+    flt = 'ability.name = "%s"' % SHIELD_SPELL
+    for ev in pull_events(host, code, key, "buffs", first, last, filter=flt):
+        kind, t, ts = ev.get("type"), ev.get("targetID"), ev["timestamp"]
+        if kind in ("applybuff", "refreshbuff", "removebuff") and t in open_:
+            open_.pop(t)["end"] = ts
+        if kind in ("applybuff", "refreshbuff") and ev.get("sourceID") in priests and t in roster:
+            fw = fight_of(ts)
+            if fw:
+                s = {"src": ev["sourceID"], "tgt": t, "start": ts, "end": None, "fw": fw,
+                     "guid": ev.get("ability", {}).get("guid"), "abs": 0, "lastAbs": None, "hits": {}}
+                shields.append(s)
+                open_[t] = s
+    by_tgt = {}
+    for s in shields:
+        fe = s["fw"][1]
+        s["kind"] = None
+        if s["end"] is None or s["end"] > fe:
+            s["end"], s["kind"] = fe, "fight"
+        by_tgt.setdefault(s["tgt"], []).append(s)
+
+    # 3. What each shield absorbed, and from what.
+    for ev in heal:
+        if ev.get("type") != "absorbed" or ev.get("ability", {}).get("name") != SHIELD_SPELL:
+            continue
+        t, ts = ev.get("targetID"), ev["timestamp"]
+        lst = by_tgt.get(t, [])
+        i = bisect.bisect_right([x["start"] for x in lst], ts) - 1
+        if i < 0 or ts > lst[i]["end"] + 50:
+            continue
+        s, amt = lst[i], ev.get("amount", 0)
+        s["abs"] += amt
+        s["lastAbs"] = ts
+        hit = ev.get("extraAbility", {}).get("name") or "Melee"
+        s["hits"][hit] = s["hits"].get(hit, 0) + amt
+    full = {}  # (priest, spell id) -> biggest broken shield: that priest's full shield size
+    for s in shields:
+        if s["kind"] is None:
+            if s["lastAbs"] is not None and s["end"] - s["lastAbs"] <= SHIELD_POP_MS:
+                s["kind"] = "pop"
+            elif s["end"] - s["start"] >= SHIELD_MS - 1000:
+                s["kind"] = "exp"
+            else:
+                s["kind"] = "early"
+        if s["kind"] == "pop":
+            k = (s["src"], s["guid"])
+            full[k] = max(full.get(k, 0), s["abs"])
+
+    # 4. Was a tank's shield needed? Healing cut, low health, Challenging Shout.
+    health =player_health(host, code, key, first, last, tank_ids | {s["tgt"] for s in shields})
+    cut_ok, cuts, open_ = {}, {}, {}
+    for ev in pull_events(host, code, key, "debuffs", first, last, hostility=0):
+        t = ev.get("targetID")
+        if t not in tank_ids:
+            continue
+        ab, kind, ts = ev.get("ability", {}), ev.get("type"), ev["timestamp"]
+        g = ab.get("guid")
+        if g not in cut_ok:
+            txt = spell_text(g) if g else {}
+            cut_ok[g] = ab.get("name") in HEAL_CUT_NAMES or bool(cut_re.search(txt.get("effect") or txt.get("desc") or ""))
+        if not cut_ok[g]:
+            continue
+        k = (t, g)
+        if kind in ("applydebuff", "applydebuffstack", "refreshdebuff") and k not in open_:
+            open_[k] = (ts, ab.get("name", "?"))
+        elif kind == "removedebuff" and k in open_:
+            s0, n = open_.pop(k)
+            cuts.setdefault(t, []).append((s0, ts, n))
+    for (t, g), (s0, n) in open_.items():  # still up when the log ends: closed at the end of its pull
+        fw = fight_of(s0)
+        cuts.setdefault(t, []).append((s0, fw[1] if fw else s0, n))
+    shouts = {}
+    taunts = 'ability.name in ("Challenging Shout", "Challenging Roar")'
+    for ev in pull_events(host, code, key, "casts", first, last, filter=taunts):
+        if ev.get("type") == "cast":
+            shouts.setdefault(ev.get("sourceID"), []).append((ev["timestamp"], ev.get("ability", {}).get("name", "?")))
+
+    def lowest(t, lo, hi):
+        times, hps = health.get(t, ((), ()))
+        a, b = bisect.bisect_left(times, lo), bisect.bisect_right(times, hi)
+        vals = [h for h in hps[a:b] if h > 0]
+        return min(vals) if vals else None
+
+    out = []
+    for s in shields:
+        fid, f0, t = s["fw"][2], s["fw"][0], s["tgt"]
+        tank = t in tank_ids
+        low = lowest(t, max(f0, s["start"] - NEEDED_LOW_BEFORE_MS), s["end"])
+        rec = {"f": fid, "p": str(s["src"]), "t": str(t), "ts": s["start"] - f0, "tank": tank, "end": s["kind"],
+               "abs": s["abs"], "cap": max(full.get((s["src"], s["guid"]), 0), SHIELD_BASE.get(s["guid"], 0)),
+               "dur": s["end"] - s["start"], "low": None if low is None else round(low),
+               "hits": sorted(([n, a] for n, a in s["hits"].items()), key=lambda x: -x[1])[:3]}
+        if tank:
+            why = {}
+            cut = sorted({n for a, b, n in cuts.get(t, []) if a <= s["end"] and b >= s["start"]})
+            if cut:
+                why["cut"] = cut
+            if low is not None and low < NEEDED_LOW_PCT:
+                why["low"] = round(low)
+            used = [n for x, n in shouts.get(t, []) if s["start"] - NEEDED_SHOUT_BEFORE_MS <= x <= s["end"]]
+            if used:
+                why["shout"] = used[0]  # "Challenging Shout" or "Challenging Roar"
+            rec["why"] = why
+        out.append(rec)
+    print("  Power Word: Shield: %d shields, %d on tanks" % (len(out), sum(r["tank"] for r in out)))
+    return {"list": out, "tanks": [[str(t), n] for t, n in tank_rank],
+            "fightNames": {str(f["id"]): f.get("name", "?") for f in fights},
+            "rules": {"tanks": TANKS, "low": NEEDED_LOW_PCT, "lowBefore": NEEDED_LOW_BEFORE_MS,
+                      "shoutBefore": NEEDED_SHOUT_BEFORE_MS, "durMs": SHIELD_MS}}
+
+
 def merge_cross(parts):
     players, dest = {}, {}
     for part in parts:
@@ -2258,6 +2418,8 @@ def fill_template(page, cls):
         page = re.sub(r"<!--HOT-->.*?<!--/HOT-->", "", page, flags=re.S)
     if not cls.get("trinkets"):
         page = re.sub(r"<!--TRINKETS-->.*?<!--/TRINKETS-->", "", page, flags=re.S)
+    if cls.get("name") != "Priest":
+        page = re.sub(r"<!--SHIELDS-->.*?<!--/SHIELDS-->", "", page, flags=re.S)
     name = cls["name"]
     words = {"Class": name, "class": name.lower(), "Classes": name + "s", "classes": name.lower() + "s",
              "HOT": cls.get("hot") or "", "HOTs": (cls.get("hot") or "") + "s", "HOT_SECS": str(cls.get("hotSecs", "")),
@@ -2560,6 +2722,8 @@ def build_page(host, code, key, url, fight_id, comp_path, use_comp, shared):
     for g, d in data["dispels"]["debuffs"].items():
         d["src"] = icon_data_uri(SPELL_ICON_URL, d["icon"]) if d["icon"] else ""
         d.update(spell_text(int(g)))
+    if CLASS == "Priest":  # Power Word: Shield section
+        data["shields"] = collect_shields(host, code, key, meta, fights, priests, data["comp"])
     if CLASS in TRINKET_CLASSES:  # Trinket Usage
         data["trinkets"] = collect_trinkets(host, code, key, meta, fights, priests, data["scopes"])
         for it in data["trinkets"]["items"].values():

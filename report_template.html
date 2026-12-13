@@ -46,6 +46,8 @@
   .toptip.ow { width: 380px; }
   .toptip.ow .tt-r { grid-template-columns: 14px minmax(0, 1fr) 46px 26px 34px; }
   .toptip.ow .tt-desc { font-weight: 400; color: var(--muted); }
+  .toptip.sh { width: 400px; }
+  .toptip.sh .tt-r { grid-template-columns: 14px minmax(0, 1fr) 46px 48px 34px; }
   .toptip .tt-b { height: 5px; background: #1c1c28; border-radius: 3px; overflow: hidden; }
   .toptip .tt-b i { display: block; height: 100%; background: linear-gradient(90deg, #7c5cf0, var(--accent)); }
   .toptip .tt-v { text-align: right; font-variant-numeric: tabular-nums; }
@@ -88,6 +90,17 @@
   .ow-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; color: var(--muted); font-size: 12px; }
   .ow-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
   .ow-legend i.o { background: var(--accent); } .ow-legend i.s { background: var(--blue); }
+  #shields tr.grp th { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600;
+    padding-bottom: 2px; border-bottom: 0; text-align: center; }
+  #shields tr.grp th.g { border-bottom: 1px solid var(--line); }
+  #shields td[data-sh] { cursor: default; }
+  .shbar { min-width: 150px; }
+  .shbar span { display: flex; height: 9px; border-radius: 3px; overflow: hidden; background: #1c1c28; }
+  .shbar i { display: block; height: 100%; }
+  .sh-legend { margin: 8px 0 0; }
+  .shbar i.need, .sh-legend i.need { background: var(--blue); } .shbar i.noneed, .sh-legend i.noneed { background: #46506a; }
+  .shbar i.pop, .sh-legend i.pop { background: #5fd068; } .shbar i.part, .sh-legend i.part { background: #d6a24a; }
+  .shbar i.unused, .sh-legend i.unused { background: #e05a5a; }
   .ow-legend i.g { background: repeating-linear-gradient(45deg, #ffffff30 0 2px, transparent 2px 5px); border: 1px solid #ffffff30; }
   .scopes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
   .scopes button { background: var(--panel); color: var(--muted); border: 1px solid var(--line);
@@ -412,6 +425,14 @@
   <div class="scroll"><table id="matrix" class="matrix"></table></div>
   <!--/HOT-->
 
+  <!--SHIELDS--><div class="section renew-head">Power Word: Shield</div>
+  <p class="hint" id="sh-hint"></p>
+  <div class="scopes" id="sscopes"></div>
+  <div class="scroll"><table id="shields"></table></div>
+  <div class="ow-legend sh-legend"><span><i class="need"></i>Tank, needed</span><span><i class="noneed"></i>Tank, not needed</span>
+    <span><i class="pop"></i>Other, popped</span><span><i class="part"></i>Other, partly used</span><span><i class="unused"></i>Other, faded unused</span></div>
+  <!--/SHIELDS-->
+
   <div class="section renew-head">Inferred Raid Composition</div>
   <p class="hint">Worked out from effects that only reach the caster's own group: Battle Shout, Trueshot Aura, Blood Pact,
     paladin auras, Leader of the Pack and Prayer of Healing. Each pair of players seen together scores once per fight,
@@ -554,22 +575,25 @@ function header() {
   $("scopes").innerHTML = $("hscopes").innerHTML = $("xscopes").innerHTML = $("cscopes").innerHTML = html;
   if ($("tscopes")) $("tscopes").innerHTML = html;
   $("dscopes").innerHTML = html;
+  if ($("sscopes")) $("sscopes").innerHTML = html;
   $("scopes").onclick = $("hscopes").onclick = $("xscopes").onclick = $("cscopes").onclick = e => {
     const b = e.target.closest("button"); if (!b) return;
     scopeIx = +b.dataset.i; render(); renderRenew(); renderTrinkets(); renderDispels();
+    if (typeof renderShields === "function") renderShields();
     if (typeof renderHeat === "function") renderHeat();
     if (typeof renderCross === "function") renderCross();
     if (typeof renderClutch === "function") renderClutch();
   };
   if ($("tscopes")) $("tscopes").onclick = $("scopes").onclick;
   $("dscopes").onclick = $("scopes").onclick;
+  if ($("sscopes")) $("sscopes").onclick = $("scopes").onclick;
 }
 
 // Spell names shortened in the Overview's spell headers, however many ranks they span.
 const SHORT = {"Rejuvenation": "Rejuv", "Prayer of Healing": "P. of Healing"};
 function render() {
   const sc = D.scopes[scopeIx];
-  document.querySelectorAll("#scopes button, #hscopes button, #xscopes button, #cscopes button, #tscopes button, #dscopes button").forEach(b => b.classList.toggle("on", +b.dataset.i === scopeIx));
+  document.querySelectorAll("#scopes button, #hscopes button, #xscopes button, #cscopes button, #tscopes button, #dscopes button, #sscopes button").forEach(b => b.classList.toggle("on", +b.dataset.i === scopeIx));
 
   const rows = Object.entries(sc.players).map(([id, p]) => ({
     id, name: D.names[id] || id, heal: p.heal, overheal: p.overheal,
@@ -1266,8 +1290,70 @@ function topTipInit() {
     }
     tip.innerHTML = h; place(el);
   };
+  // Shield cell: which shields that number counts, who they went on, and why / what they absorbed.
+  const shShow = el => {
+    const k = el.dataset.sh, pid = el.dataset.shp, SH = D.shields || {};
+    const L = shScope(pid).filter(SH_CAT[k]);
+    const R = SH.rules || {low: 30};
+    const ro = id => (D.comp && D.comp.roster[id]) || {name: D.names[id] || "?", class: ""};
+    const who = id => `<span class="c-${esc(ro(id).class)}" style="color:var(--cc)">${esc(ro(id).name)}</span>`;
+    const clock = ms => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+    const title = {shields: "all shields", tank: "shields on tanks", need: "needed tank shields", noneed: "tank shields not needed",
+      other: "shields on everyone else", pop: "popped shields", part: "partly used shields", unused: "shields that faded unused",
+      abs: "what their shields absorbed", used: "absorb used on everyone else"}[k];
+    const rowsOf = (list, total, max) => list.map(([label, n, val], i) =>
+      `<div class="tt-r"><span class="tt-i">${i + 1}</span><span class="tt-n">${label}</span>` +
+      `<span class="tt-b"><i style="width:${(100 * n / (max || list[0][1])).toFixed(1)}%"></i></span>` +
+      `<span class="tt-v">${val ?? n}</span><span class="tt-p">${total ? (100 * n / total).toFixed(0) + "%" : ""}</span></div>`).join("");
+    const count = (fn, list) => { const m = {}; list.forEach(r => { const x = fn(r); if (x != null) m[x] = (m[x] || 0) + 1; });
+      return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+    const absd = L.reduce((a, r) => a + r.abs, 0);
+    let h = `<div class="tt-h"><b>${pid === "all" ? "All {{classes}}" : esc(D.names[pid] || "?")}</b> · ${title}</div>` +
+      `<div class="tt-oh"><b>${L.length}</b> shield${L.length === 1 ? "" : "s"} · <b>${big(absd)}</b> absorbed</div>`;
+    if (k === "need") {
+      const cut = {}; let low = 0;
+      L.forEach(r => {
+        (r.why.cut || []).forEach(n => cut[n] = (cut[n] || 0) + 1);
+        if (r.why.low != null) low++;
+        if (r.why.shout) cut[r.why.shout] = (cut[r.why.shout] || 0) + 1;  // Challenging Shout / Roar
+      });
+      const why = Object.entries(cut).map(([n, c]) => [esc(n), c]);
+      if (low) why.push([`Under ${R.low}% health`, low]);
+      why.sort((a, b) => b[1] - a[1]);
+      h += `<div class="tt-sub">Why (a shield can have more than one reason)</div>` + rowsOf(why, L.length);
+    }
+    if (k === "noneed") {
+      const ex = L.slice().sort((a, b) => (b.low ?? -1) - (a.low ?? -1)).slice(0, 8);
+      h += `<div class="tt-sub">Tank's lowest health while it was up</div>` + rowsOf(ex.map(r =>
+        [`${esc((SH.fightNames || {})[r.f] || "?")} ${clock(r.ts)} · ${who(r.t)}`, r.low ?? 100, r.low == null ? "—" : r.low + "%"]), 0, 100);
+      h += `<div class="tt-f">${L.length > ex.length ? `Highest ${ex.length} of ${L.length}. ` : ""}` +
+        `No healing cut, nothing under ${R.low}%, no Challenging Shout or Roar.</div>`;
+    }
+    if (k === "unused") {
+      const why = count(r => r.end === "exp" ? "Ran its full 30 s" : r.end === "fight" ? "Still up when the pull ended" : "Gone early (died, dispelled, cancelled)", L);
+      h += `<div class="tt-sub">How it ended</div>` + rowsOf(why, L.length);
+    }
+    if (k === "part" || k === "used") {
+      const share = L.reduce((a, r) => a + Math.min(r.abs, r.cap), 0), cap = L.reduce((a, r) => a + r.cap, 0);
+      if (cap) h += `<div class="tt-oh">${big(share)} of ${big(cap)} full shield size absorbed (${(100 * share / cap).toFixed(0)}%)</div>`;
+    }
+    if (k === "abs" || k === "used" || k === "pop") {
+      const m = {};
+      L.forEach(r => r.hits.forEach(([n, a]) => m[n] = (m[n] || 0) + a));
+      const top = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      if (top.length) h += `<div class="tt-sub">Top hits absorbed</div>` + rowsOf(top.map(([n, a]) => [esc(n), a, big(a)]), absd);
+    }
+    if (k !== "noneed" && k !== "abs") {
+      const tg = count(r => r.t, L), top = tg.slice(0, k === "need" || k === "unused" ? 5 : 8);
+      if (top.length) h += `<div class="tt-sub">${k === "need" || k === "tank" ? "Tanks" : "Targets"}</div>` + rowsOf(top.map(([t, n]) => [who(t), n]), L.length);
+      if (tg.length > top.length) h += `<div class="tt-f">and ${tg.length - top.length} more</div>`;
+    }
+    tip.innerHTML = h; place(el);
+  };
   const show = td => {
     tip.classList.toggle("ow", td.dataset.b != null);
+    tip.classList.toggle("sh", td.dataset.sh != null);
+    if (td.dataset.sh != null) return shShow(td);
     if (td.dataset.b != null) return owShow(td);
     if (td.dataset.dbf) return debuffShow(td);
     if (td.dataset.deb) return dispShow(td);
@@ -1306,9 +1392,9 @@ function topTipInit() {
     place(td);
   };
   let cur = null;
-  ["table", "heats", "dispels", "ow-hist"].filter(id => $(id)).forEach(id => {
+  ["table", "heats", "dispels", "ow-hist", "shields"].filter(id => $(id)).forEach(id => {
     $(id).addEventListener("mouseover", e => {
-      const td = e.target.closest("td[data-top], .hcell[data-src], td[data-deb], a[data-dbf], .bar[data-b]");
+      const td = e.target.closest("td[data-top], .hcell[data-src], td[data-deb], a[data-dbf], .bar[data-b], td[data-sh]");
       if (td === cur) return;
       cur = td;
       if (td) show(td); else tip.hidden = true;
@@ -1317,7 +1403,7 @@ function topTipInit() {
   });
   // Touch screens: tap a number to open its card, tap elsewhere to close it.
   document.addEventListener("click", e => {
-    const td = e.target.closest("#table td[data-top], #heats .hcell[data-src], #dispels td[data-deb], #ow-hist .bar[data-b]");
+    const td = e.target.closest("#table td[data-top], #heats .hcell[data-src], #dispels td[data-deb], #ow-hist .bar[data-b], #shields td[data-sh]");
     if (td) { cur = td; show(td); } else if (!e.target.closest(".toptip")) { cur = null; tip.hidden = true; }
   });
   addEventListener("scroll", () => { if (!tip.hidden && cur) show(cur); }, {passive: true});
@@ -1754,6 +1840,90 @@ function renderDispels() {
   });
 }
 renderDispels();
+
+// Power Word: Shield: tank shields (needed or not) and everyone else's (did they absorb anything).
+let shSort = "shields", shAsc = false;
+const shNeeded = r => !!(r.why && (r.why.cut || r.why.low != null || r.why.shout));
+const SH_CAT = {
+  shields: () => true, tank: r => r.tank, need: r => r.tank && shNeeded(r), noneed: r => r.tank && !shNeeded(r),
+  other: r => !r.tank, pop: r => !r.tank && r.end === "pop", part: r => !r.tank && r.end !== "pop" && r.abs > 0,
+  unused: r => !r.tank && !r.abs, abs: r => r.abs > 0, used: r => !r.tank,
+};
+// Shields in the current view, one priest's or ("all") everyone's.
+function shScope(pid) {
+  const inScope = new Set((D.scopes[scopeIx].fights || []).map(String));
+  return ((D.shields || {}).list || []).filter(r => inScope.has(String(r.f)) && (pid === "all" || r.p === pid));
+}
+function shStats(L) {
+  const c = k => L.filter(SH_CAT[k]).length, o = L.filter(SH_CAT.other);
+  const pct = (a, b) => b ? 100 * a / b : null;
+  const s = {shields: L.length, tank: c("tank"), need: c("need"), noneed: c("noneed"), other: o.length,
+    pop: c("pop"), part: c("part"), unused: c("unused"), abs: L.reduce((a, r) => a + r.abs, 0)};
+  s.needPct = pct(s.need, s.tank); s.unusedPct = pct(s.unused, s.other);
+  s.used = pct(o.reduce((a, r) => a + Math.min(r.abs, r.cap), 0), o.reduce((a, r) => a + r.cap, 0));
+  return s;
+}
+function renderShields() {
+  if (!$("shields")) return;
+  const R = (D.shields || {}).rules || {tanks: 4, low: 30, lowBefore: 3000, shoutBefore: 5000};
+  const TK = (D.shields || {}).tanks || [];
+  const tkNames = TK.map(([id, n]) => { const r = (D.comp && D.comp.roster[id]) || {name: D.names[id] || "?", class: ""};
+    return `<b class="c-${esc(r.class)}" style="color:var(--cc)">${esc(r.name)}</b> (${big(n)})`; }).join(", ");
+  $("sh-hint").innerHTML =
+    `Every Power Word: Shield that landed. <b>Tanks</b> are the ${R.tanks} players who took the most damage over the whole log ` +
+    `(absorbed damage included), and they count as tanks in every pull: ${tkNames || "none found"}. A tank's shield was <b>needed</b> when, while it was up, the tank had a debuff that cuts healing ` +
+    `(Mortal Strike, Mortal Wound, Veil of Shadow, Necrotic Poison and the like), dropped under ${R.low}% health (counted from ${R.lowBefore / 1000}s before the cast), ` +
+    `or cast Challenging Shout or Challenging Roar (from ${R.shoutBefore / 1000}s before the cast). ` +
+    `Everyone else's shields: <b>Popped</b> absorbed until they broke, <b>Partly used</b> absorbed something and then ran out ` +
+    `(30 s, the target died or the pull ended), <b>Faded unused</b> absorbed nothing. <b>Absorb used</b> is how much of those shields' ` +
+    `full size was absorbed (full size: the biggest shield of that rank the {{class}} had broken, at least the spell's base amount). ` +
+    `Hover any number for the targets, the reasons and what got absorbed. Same view buttons as above.`;
+  const sc = D.scopes[scopeIx];
+  const rows = Object.keys(sc.players).map(id => ({id, ...shStats(shScope(id))}));
+  const p0 = v => v == null ? "—" : Math.round(v) + "%";
+  const pc = [
+    {key: "shields", label: "Shields", fmt: String, dir: 0, tip: "Power Word: Shields that landed"},
+    {key: "tank", label: "On tanks", fmt: String, dir: 0, tip: `On the ${R.tanks} players who took the most damage over the whole log`},
+    {key: "need", label: "Needed", fmt: String, dir: 0, g: "t", tip: "Tank had a healing cut, went under " + R.low + "%, or used Challenging Shout / Roar"},
+    {key: "noneed", label: "Not needed", fmt: String, dir: 0, g: "t", tip: "None of those while the shield was up"},
+    {key: "needPct", label: "Needed %", fmt: p0, dir: 1, g: "t", hov: "need", tip: "Needed / shields on tanks"},
+    {key: "other", label: "Shields", fmt: String, dir: 0, g: "o", tip: "Shields on anyone who isn't one of the tanks"},
+    {key: "pop", label: "Popped", fmt: String, dir: 0, g: "o", tip: "Absorbed until it broke"},
+    {key: "part", label: "Partly used", fmt: String, dir: 0, g: "o", tip: "Absorbed something, then ran out"},
+    {key: "unused", label: "Faded unused", fmt: String, dir: 0, g: "o", tip: "Absorbed nothing"},
+    {key: "unusedPct", label: "Unused %", fmt: p0, dir: -1, g: "o", hov: "unused", tip: "Faded unused / shields on others"},
+    {key: "used", label: "Absorb used", fmt: p0, dir: 1, g: "o", tip: "Absorbed / full size of those shields"},
+    {key: "abs", label: "Absorbed", fmt: big, dir: 1, tip: "Everything their shields absorbed, tanks included"},
+  ];
+  const col = pc.find(c => c.key === shSort) || pc[0];
+  rows.sort((a, b) => (shAsc ? 1 : -1) * ((a[col.key] ?? -1) - (b[col.key] ?? -1)) || (D.names[a.id] || "").localeCompare(D.names[b.id] || ""));
+  const grades = pc.map(c => c.dir ? grader(rows.map(r => r[c.key] ?? 0), true, c.dir) : () => "");
+  const bar = s => {
+    const seg = ["need", "noneed", "pop", "part", "unused"].filter(k => s[k]);
+    return `<td class="shbar">${s.shields ? `<span>${seg.map(k => `<i class="${k}" style="width:${(100 * s[k] / s.shields).toFixed(2)}%"></i>`).join("")}</span>` : ""}</td>`;
+  };
+  const cell = (c, v, pid, cls) => `<td class="${cls}"${v ? ` data-sh="${c.hov || c.key}" data-shp="${esc(pid)}"` : ""}>${c.fmt(v)}</td>`;
+  const span = g => pc.filter(c => c.g === g).length;
+  let h = `<thead><tr class="grp"><th></th><th colspan="2"></th><th class="g" colspan="${span("t")}">Tank shields</th>` +
+    `<th class="g" colspan="${span("o")}">Everyone else</th><th colspan="2"></th></tr>` +
+    `<tr class="cols"><th class="name">Name</th>` + pc.map(c =>
+      `<th data-k="${c.key}" class="${c.key === col.key ? "sorted" + (shAsc ? " asc" : "") : ""}" title="${esc(c.tip)}">${c.label}</th>`).join("") +
+    `<th>Split</th></tr></thead><tbody>`;
+  rows.forEach(r => {
+    h += `<tr>${nameCell(r.id)}` + pc.map((c, i) => {
+      const v = r[c.key];
+      return cell(c, v, r.id, v == null || v === 0 ? "zero" : grades[i](v));
+    }).join("") + bar(r) + "</tr>";
+  });
+  const tot = shStats(shScope("all"));
+  h += `</tbody><tfoot><tr><td class="name">Total</td>` + pc.map(c => cell(c, tot[c.key], "all", "")).join("") + bar(tot) + `</tr></tfoot>`;
+  $("shields").innerHTML = h;
+  $("shields").querySelectorAll("thead th[data-k]").forEach(th => th.onclick = () => {
+    if (shSort === th.dataset.k) shAsc = !shAsc; else { shSort = th.dataset.k; shAsc = false; }
+    renderShields();
+  });
+}
+renderShields();
 
 let clutchWho = "";  // Play by Play healer filter ("" = everyone)
 function renderClutch() {
