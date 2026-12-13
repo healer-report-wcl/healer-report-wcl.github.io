@@ -58,6 +58,9 @@ jobs:
         if: env.SKIP != '1'
         env:
           WCL_API_KEY: ${{ secrets.WCL_API_KEY }}
+          # For the guild name on the list of logs (v2 API); without them the guild is left out.
+          WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
+          WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
         run: python renew_report.py "https://vanilla.warcraftlogs.com/reports/$CODE" --out "$RUNNER_TEMP/site"
 
       - name: Publish

@@ -22,7 +22,8 @@ After a change to report_template.html alone (looks, wording, hover cards, page 
     python renew_report.py --template            every log under site/
     python renew_report.py --template <code>...  just those logs
 refills the built pages with the new template, keeping their data: no API key or requests,
-a second per log. A change to this script (what data is collected, or how) needs a full build.
+a second per log. (With WCL_CLIENT_ID and WCL_CLIENT_SECRET set, it also looks up the guild of
+logs built before guilds were shown: one v2 request per log.) A change to this script (what data is collected, or how) needs a full build.
 Standard library only, no installs needed.
 
 Raid composition: the groups are inferred from the log. To correct them, use
@@ -162,6 +163,7 @@ ICON_CACHE = os.path.join(HERE, "icon_cache")
 SPELL_ICON_URL = "https://assets.rpglogs.com/img/warcraft/abilities/"
 ACTOR_ICON_URL = "https://assets.rpglogs.com/img/warcraft/icons/large/"
 BOSS_ICON_URL = "https://assets.rpglogs.com/img/warcraft/bosses/"
+FACTION_CRESTS = {"Alliance": "achievement_pvp_a_a.jpg", "Horde": "achievement_pvp_h_h.jpg"}  # list of logs
 
 
 # ---------------------------------------------------------------- fetching
@@ -205,6 +207,65 @@ def get_json(host, path, key, **params):
     if len(raw) <= RESPONSE_CACHE_MAX:
         _RESPONSES[k] = data
     return data
+
+
+V2_TOKEN_URL = "https://www.warcraftlogs.com/oauth/token"
+V2_API_HOSTS = ("vanilla.warcraftlogs.com", "classic.warcraftlogs.com", "www.warcraftlogs.com")
+_GUILDS = {}
+
+
+def report_guild(code):
+    """The guild a log was uploaded to: {"name", "faction", "server"}, {} for a personal log,
+    or None when it can't be told (no v2 credentials, or the API couldn't be reached).
+
+    The v1 API doesn't say; the v2 (GraphQL) API does, with a client ID and secret from
+    warcraftlogs.com/api/clients in WCL_CLIENT_ID and WCL_CLIENT_SECRET. Without them the
+    list of logs shows no guild, and the faction comes from the raid's classes instead."""
+    if code in _GUILDS:
+        return _GUILDS[code]
+    cid, secret = os.environ.get("WCL_CLIENT_ID"), os.environ.get("WCL_CLIENT_SECRET")
+    if not cid or not secret:
+        return None
+    out = None
+    try:
+        if "token" not in _GUILDS:  # one access token per run
+            auth = base64.b64encode(("%s:%s" % (cid, secret)).encode()).decode()
+            req = urllib.request.Request(V2_TOKEN_URL, data=b"grant_type=client_credentials", headers={
+                "Authorization": "Basic " + auth, "Content-Type": "application/x-www-form-urlencoded",
+                "User-Agent": "renew-report/1.0"})
+            _GUILDS["token"] = json.load(urllib.request.urlopen(req, timeout=30))["access_token"]
+        token = _GUILDS["token"]
+        query = '{ reportData { report(code: "%s") { guild { name faction { name } server { name } } } } }' % code
+        for host in V2_API_HOSTS:  # Classic Era logs live on vanilla.; try it first
+            req = urllib.request.Request("https://%s/api/v2/client" % host, data=json.dumps({"query": query}).encode(),
+                                         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json",
+                                                  "User-Agent": "renew-report/1.0"})
+            try:
+                d = json.load(urllib.request.urlopen(req, timeout=30))
+            except urllib.error.HTTPError:
+                continue
+            report = ((d.get("data") or {}).get("reportData") or {}).get("report")
+            if report is None:
+                continue
+            g = report.get("guild")
+            out = {"name": g.get("name", ""), "faction": (g.get("faction") or {}).get("name", ""),
+                   "server": (g.get("server") or {}).get("name", "")} if g else {}
+            break
+    except Exception as e:  # the guild is a nice-to-have: carry on without it
+        print("  Guild: couldn't look it up (%s)" % e)
+    _GUILDS[code] = out
+    return out
+
+
+def raid_faction(D):
+    """Horde or Alliance from the classes in the raid: in Classic Era only Horde has shamans
+    and only Alliance has paladins. None when the raid had neither."""
+    classes = {p.get("class") for p in ((D.get("comp") or {}).get("roster") or {}).values()}
+    if "Shaman" in classes:
+        return "Horde"
+    if "Paladin" in classes:
+        return "Alliance"
+    return None
 
 
 def icon_data_uri(base_url, filename):
@@ -1427,6 +1488,8 @@ TRINKETS = {
     19950: ("Zandalarian Hero Charm", 24659, ("stacks", 34, 12),
             "+408 healing, 34 less with each spell cast, for 20 sec (shows as Unstable Power)"),
     18820: ("Talisman of Ephemeral Power", 23271, ("power", 175), "+175 healing power for 15 sec"),
+    19990: ("Blessed Prayer Beads", 24354, ("power", 190), "+190 healing power for 20 sec"),
+    22268: ("Draconic Infused Emblem", 27675, ("power", 190), "+190 healing power (and +100 spell damage) for 15 sec"),
     23046: ("The Restrained Essence of Sapphiron", 28779, ("power", 130), "+130 healing power for 20 sec"),
     19958: ("Hazza'rah's Charm of Healing", 24546, ("speed", 0.40, "Greater Heal"),
             "Greater Heal casts 40% faster, healing spells cost 5% less, for 15 sec (shows as Rapid Healing)"),
@@ -2285,14 +2348,11 @@ def collect_tables(host, code, key, meta, fights, single, priests, casts, spells
             else:
                 p["trash"], p["boss"] = 0, p["heal"]
 
-    start = datetime.datetime.fromtimestamp(meta["start"] / 1000.0)
-    end = datetime.datetime.fromtimestamp(meta["end"] / 1000.0)
+    start, end = local_time(meta["start"]), local_time(meta["end"])
     boss_fights = [f for f in fights if f.get("boss")]
     return {
         "title": report_title(meta, boss_fights, start),
-        "when": "%s · %s – %s" % (start.strftime("%a, %b %d, %Y").replace(" 0", " "),
-                                  start.strftime("%I:%M").lstrip("0"),
-                                  end.strftime("%I:%M %p").lstrip("0")),
+        "when": when_text(start, end),
         "start": meta["start"], "end": meta["end"],
         "raidTime": meta["end"] - meta["start"],
         "bossTime": sum(f["end_time"] - f["start_time"] for f in boss_fights),
@@ -2313,6 +2373,37 @@ def collect_tables(host, code, key, meta, fights, single, priests, casts, spells
 
 
 # ---------------------------------------------------------------- shaping (PDF)
+
+REPORT_TZ = "America/Chicago"  # raid dates and times are shown in US Central
+
+
+def local_time(ms):
+    """A log timestamp (ms since 1970) as a date and time in REPORT_TZ, whatever zone the machine
+    is in. (Setting TZ=America/Chicago doesn't work on Windows: Python quietly uses UTC.)"""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.datetime.fromtimestamp(ms / 1000.0, ZoneInfo(REPORT_TZ)).replace(tzinfo=None)
+    except Exception:  # no time zone data on this machine: its own zone
+        return datetime.datetime.fromtimestamp(ms / 1000.0)
+
+
+def when_text(start, end):
+    """The page header's date line, such as "Tue, Dec 8, 2026 · 8:09 – 10:07 PM"."""
+    return "%s · %s – %s" % (start.strftime("%a, %b %d, %Y").replace(" 0", " "),
+                             start.strftime("%I:%M").lstrip("0"), end.strftime("%I:%M %p").lstrip("0"))
+
+
+def fix_times(D):
+    """Rewrite a built page's date line and title date from its stored start and end in REPORT_TZ
+    (pages built on Windows with TZ set got UTC)."""
+    import re
+    if not D.get("start") or not D.get("end"):
+        return
+    start, end = local_time(D["start"]), local_time(D["end"])
+    D["when"] = when_text(start, end)
+    if D.get("title"):
+        D["title"] = re.sub(r"\d\d/\d\d/\d{4}$", start.strftime("%m/%d/%Y"), D["title"])
+
 
 def fmt_duration(ms):
     s = int(round(ms / 1000.0))
@@ -2542,8 +2633,7 @@ def log_summary(folder, name):
     order = {b.lower(): i for i, b in enumerate(raid[2])}
     boss_list = sorted(bosses.values(), key=lambda b: order.get(b["name"].lower(), 99))
     if D.get("start"):
-        start = datetime.datetime.fromtimestamp(D["start"] / 1000.0)
-        end = datetime.datetime.fromtimestamp(D["end"] / 1000.0)
+        start, end = local_time(D["start"]), local_time(D["end"])
     else:  # pages built before start/end were stored: read the "when" line
         day, times = D["when"].split(" · ")[:2]
         a, b = [s.strip() for s in times.split("–")]
@@ -2560,8 +2650,11 @@ def log_summary(folder, name):
                         "healing": sum(p.get("heal", 0) for p in players.values()),
                         "top": [{"name": d["names"].get(pid, "?"), "heal": p.get("heal", 0)} for pid, p in ranked[:1]]})
     icons = {b["name"]: b.pop("icon") for b in boss_list}
+    guild = D.get("guild") or {}
     return {
         "folder": name, "code": D.get("code") or name.split("_")[0], "title": D.get("title", ""),
+        "guild": guild.get("name", ""), "server": guild.get("server", ""),
+        "faction": guild.get("faction") or raid_faction(D) or "",
         "raid": raid[0], "color": raid[1], "killed": sum(1 for b in boss_list if b["kill"]), "total": len(raid[2]),
         "wipes": sum(1 for sc in pulls if not sc.get("kill")), "bosses": boss_list,
         "start": start.isoformat(), "end": end.isoformat(),
@@ -2584,7 +2677,9 @@ def write_listing(root):
                     rows.append(row)
                     icons.update({k: v for k, v in ic.items() if v})
     rows.sort(key=lambda r: r["start"], reverse=True)
-    data = {"logs": rows, "icons": icons, "built": datetime.datetime.now().isoformat(timespec="seconds")}
+    crests = {fac: icon_data_uri(SPELL_ICON_URL, f) for fac, f in FACTION_CRESTS.items()}
+    data = {"logs": rows, "icons": icons, "crests": {k: v for k, v in crests.items() if v},
+            "built": datetime.datetime.now().isoformat(timespec="seconds")}
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     with open(LISTING_TEMPLATE, encoding="utf-8") as f:
         page = f.read()
@@ -2700,6 +2795,11 @@ def retemplate(root, codes=()):
                        if not has(D, need)]
             if missing:
                 gaps.append("%s %s page: %s" % (name, cls.lower(), ", ".join(missing)))
+            fix_times(D)
+            if "guild" not in D:  # built before guilds were looked up: fill it in if we can (v2 API)
+                guild = report_guild(D.get("code") or name.split("_")[0])
+                if guild is not None:
+                    D["guild"] = guild
             write_html(path, D)
             done += 1
         first = os.path.join(folder, PAGE_FILE[PAGES[0]])
@@ -2786,6 +2886,9 @@ def build_page(host, code, key, url, fight_id, comp_path, use_comp, shared):
         shared["comp"] = comp
     data["comp"] = shared["comp"]
     data["code"] = code
+    guild = report_guild(code)
+    if guild is not None:
+        data["guild"] = guild
     cross = collect_cross(host, code, key, fights, priests, data["comp"])
     for sc in data["scopes"]:
         sc["cross"] = merge_cross([cross[i] for i in sc["fights"]])
