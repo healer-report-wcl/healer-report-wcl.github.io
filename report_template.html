@@ -377,7 +377,7 @@
 
   <div class="scroll"><table id="table"></table></div>
 
-  <div class="section renew-head">Dispels</div>
+  <div class="section renew-head" data-need="dispels">Dispels</div>
   <p class="hint" id="disp-hint"></p>
   <div class="scopes" id="dscopes"></div>
   <div class="scroll"><table id="dispels"></table></div>
@@ -385,7 +385,7 @@
   <p class="hint" id="dprio-hint"></p>
   <div class="scroll"><table id="dprio"></table></div>
 
-  <!--TRINKETS--><div class="section renew-head">Trinket Usage</div>
+  <!--TRINKETS--><div class="section renew-head" data-need="trinkets">Trinket Usage</div>
   <p class="hint">Each {{class}}'s use trinkets (from the gear logged at each pull) and how they were used. <b>Uses</b> counts uses
     during pulls; <b>Pre-pull</b> counts uses up to a minute before a pull whose buff was still up when it started.
     <b>Value</b> estimates what the trinket gave: for +healing trinkets, the extra healing that landed (each heal's bonus is the
@@ -425,7 +425,7 @@
   <div class="scroll"><table id="matrix" class="matrix"></table></div>
   <!--/HOT-->
 
-  <!--SHIELDS--><div class="section renew-head">Power Word: Shield</div>
+  <!--SHIELDS--><div class="section renew-head" data-need="shields">Power Word: Shield</div>
   <p class="hint" id="sh-hint"></p>
   <div class="scopes" id="sscopes"></div>
   <div class="scroll"><table id="shields"></table></div>
@@ -449,7 +449,7 @@
   <div class="bench" id="bench"></div>
   <p class="hint" id="swaps"></p>
 
-  <div class="section renew-head">Healing Heatmap</div>
+  <div class="section renew-head" data-need="comp">Healing Heatmap</div>
   <p class="hint">Each {{class}}'s casts ({{HEAT_SPELLS}}) by target, laid out on the raid composition above: the brighter the cell, the more of that {{class}}'s
     casts went there. <b>Heat glow</b> spreads each cell's heat into a soft blob so busy neighbours merge into hot
     regions; <b>Tiles</b> colours each cell on its own. Colour runs on a log scale up to each {{class}}'s own busiest target,
@@ -462,7 +462,7 @@
   <div class="scopes" id="hmode"><button data-m="glow">Heat glow</button><button data-m="tiles">Tiles</button></div>
   <div class="heats" id="heats"></div>
 
-  <div class="section renew-head">Cross Healing</div>
+  <div class="section renew-head" data-need="crossRules">Cross Healing</div>
   <p class="hint" id="cross-hint"></p>
   <div class="scopes" id="xscopes"></div>
   <div class="scroll"><table id="cross"></table></div>
@@ -472,7 +472,7 @@
     after them, the others after their first member; the {{class}}'s own group is outlined. Hover a cell for the count.</p>
   <div class="scroll"><table id="crossm" class="matrix"></table></div>
 
-  <div class="section renew-head">Clutch Moments</div>
+  <div class="section renew-head" data-need="clutch">Clutch Moments</div>
   <p class="hint" id="clutch-hint"></p>
   <p class="hint" id="clutch-drops"></p>
   <div class="scopes" id="cscopes"></div>
@@ -494,6 +494,19 @@
 
 <script>
 const D = /*__DATA__*/null;
+// A section whose data this page doesn't have (the log was built before the section existed and
+// only the template was updated since) is left off, with its sub-sections, rather than showing zeros.
+// data-need names the data it needs, e.g. "shields" or "scopes.0.cross". renew_report.py --template
+// reads the same attributes to say which logs need a full build.
+document.querySelectorAll("[data-need]").forEach(el => {
+  if (el.dataset.need.split(".").reduce((o, k) => o == null ? o : o[k], D) != null) return;
+  if (el.classList.contains("section")) {
+    const main = n => n.classList.contains("section") && !n.classList.contains("sub-head");
+    while (el.nextElementSibling && !main(el.nextElementSibling) && !el.nextElementSibling.matches(".legend, script"))
+      el.nextElementSibling.remove();
+  }
+  el.remove();
+});
 const ICON = "https://assets.rpglogs.com/img/warcraft/abilities/";
 let scopeIx = 0, sortKey = "heal", sortAsc = false;
 
@@ -572,11 +585,8 @@ function header() {
   const tiles = bosses.length > 1;  // a one-fight report keeps its single chip
   let html = D.scopes.map((sc, i) => sc.kind !== "boss" || !tiles ? btn(sc, i) : "").join("");
   if (tiles) html += `<div class="bosses">${D.scopes.map((sc, i) => sc.kind === "boss" ? tile(sc, i) : "").join("")}</div>`;
-  $("scopes").innerHTML = $("hscopes").innerHTML = $("xscopes").innerHTML = $("cscopes").innerHTML = html;
-  if ($("tscopes")) $("tscopes").innerHTML = html;
-  $("dscopes").innerHTML = html;
-  if ($("sscopes")) $("sscopes").innerHTML = html;
-  $("scopes").onclick = $("hscopes").onclick = $("xscopes").onclick = $("cscopes").onclick = e => {
+  // Every section's view buttons (a section left off this page has none) switch every section.
+  const pick = e => {
     const b = e.target.closest("button"); if (!b) return;
     scopeIx = +b.dataset.i; render(); renderRenew(); renderTrinkets(); renderDispels();
     if (typeof renderShields === "function") renderShields();
@@ -584,9 +594,10 @@ function header() {
     if (typeof renderCross === "function") renderCross();
     if (typeof renderClutch === "function") renderClutch();
   };
-  if ($("tscopes")) $("tscopes").onclick = $("scopes").onclick;
-  $("dscopes").onclick = $("scopes").onclick;
-  if ($("sscopes")) $("sscopes").onclick = $("scopes").onclick;
+  ["scopes", "dscopes", "tscopes", "sscopes", "hscopes", "xscopes", "cscopes"].filter(id => $(id)).forEach(id => {
+    $(id).innerHTML = html;
+    $(id).onclick = pick;
+  });
 }
 
 // Spell names shortened in the Overview's spell headers, however many ranks they span.
@@ -995,8 +1006,9 @@ function compRefresh() {
   compPick = null;
   renderComp(); renderHeat(); renderCross();
   const stale = D.comp.groups.some((g, i) => compCanon({groups: [g], numbers: [0]}) !== compCanon({groups: [COMP_BASE.groups[i]], numbers: [0]}));
+  if (!$("crossm")) return;
   $("crossm").style.opacity = stale ? .4 : "";
-  $("crossm").title = stale ? "Built from the composition this report was made with; rerun with your saved file to update it" : "";
+  $("crossm").title = stale ?"Built from the composition this report was made with; rerun with your saved file to update it" : "";
 }
 // Rows follow the class priority (bottom row first); same class keeps roster order.
 function rowSort(g) {
@@ -1502,6 +1514,7 @@ function heatKey(max) {
 }
 
 function renderHeat() {
+  if (!$("heats")) return;  // section left off this page
   const C = D.comp, sc = D.scopes[scopeIx], T = heatValues(sc);
   document.querySelectorAll("#hmode button").forEach(b => b.classList.toggle("on", b.dataset.m === heatMode));
   document.querySelectorAll("#hmetric button").forEach(b => b.classList.toggle("on", b.dataset.k === heatMetric));
@@ -1606,6 +1619,7 @@ window.addEventListener("resize", () => {
 // ---------------------------------------------------------------- cross healing
 let crossSort = "neglectPct", crossAsc = false;
 function renderCross() {
+  if (!$("cross")) return;  // section left off this page
   const C = D.comp, X = (D.scopes[scopeIx].cross || {players: {}, dest: {}}), R = D.crossRules || {hurt: 80, gap: 10};
   $("cross-hint").innerHTML =
     `Single-target heals ({{CROSS_SPELLS}}) a {{class}} put on someone outside their own group. ` +
@@ -1927,7 +1941,8 @@ renderShields();
 
 let clutchWho = "";  // Play by Play healer filter ("" = everyone)
 function renderClutch() {
-  const K = D.clutch || {moments: [], drops: [], points: {heal: 1, special: 1}, rules: {low: 50}, fightNames: {}};
+  if (!$("clutch")) return;  // section left off this page
+  const K =D.clutch || {moments: [], drops: [], points: {heal: 1, special: 1}, rules: {low: 50}, fightNames: {}};
   // Three kinds: clutch heals (any heal started while they're under the line),
   // predictive heals (m.pred) and special answers such as a shield or BoP.
   const HEALS = (K.rules.hard || []).concat(K.rules.instant || []);
@@ -2062,18 +2077,20 @@ function renderClutch() {
 renderClutch();
 renderTrinkets();
 
-$("hmode").onclick = e => {
-  const b = e.target.closest("button"); if (!b) return;
-  heatMode = b.dataset.m; renderHeat();
-};
+if ($("heats")) {
+  $("hmode").onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    heatMode = b.dataset.m; renderHeat();
+  };
+  $("hmetric").onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    heatMetric = b.dataset.k; renderHeat();
+  };
+}
 if ($("ow-grace")) {
   $("ow-grace").oninput = e => { owGrace = +e.target.value; renderRenew(); };
   $("ow-who").onchange = e => { owWho = e.target.value; renderRenew(); };
 }
-$("hmetric").onclick = e => {
-  const b = e.target.closest("button"); if (!b) return;
-  heatMetric = b.dataset.k; renderHeat();
-};
 renderHeat();
 </script>
 </body>

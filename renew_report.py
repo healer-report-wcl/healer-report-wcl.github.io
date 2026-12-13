@@ -17,6 +17,12 @@ Writes, next to where you run it:
 The site folder is ready to upload as is (for example to Netlify). To write the
 pages somewhere else (say, to keep another log's pages): --out folder.
 The HTML is built from report_template.html, which sits next to this script.
+
+After a change to report_template.html alone (looks, wording, hover cards, page code):
+    python renew_report.py --template            every log under site/
+    python renew_report.py --template <code>...  just those logs
+refills the built pages with the new template, keeping their data: no API key or requests,
+a second per log. A change to this script (what data is collected, or how) needs a full build.
 Standard library only, no installs needed.
 
 Raid composition: the groups are inferred from the log. To correct them, use
@@ -173,16 +179,32 @@ def parse_report_url(url):
     return u.netloc or "www.warcraftlogs.com", code, int(fight) if fight else None
 
 
+_RESPONSES = {}             # (host, path, params) -> parsed response, for the length of one run
+RESPONSE_CACHE_MAX = 3_000_000  # bytes: bigger responses (pages of every event) aren't kept
+REQUESTS = [0]             # requests sent to Warcraft Logs this run
+
+
 def get_json(host, path, key, **params):
+    """One v1 API request. The same request twice in a run (each class page asks for the fight
+    list, the gear, the dispels...) is sent once: responses up to RESPONSE_CACHE_MAX are kept.
+    Callers must not change what they get back."""
+    k = (host, path, tuple(sorted((a, str(b)) for a, b in params.items())))
+    if k in _RESPONSES:
+        return _RESPONSES[k]
     params["api_key"] = key
     url = "https://%s/v1/%s?%s" % (host, path, urllib.parse.urlencode(params))
     req = urllib.request.Request(url, headers={"User-Agent": "renew-report/1.0"})
+    REQUESTS[0] += 1
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            return json.load(r)
+            raw = r.read()
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:300]
         sys.exit("Warcraft Logs returned HTTP %s for %s\n%s" % (e.code, path, body))
+    data = json.loads(raw)
+    if len(raw) <= RESPONSE_CACHE_MAX:
+        _RESPONSES[k] = data
+    return data
 
 
 def icon_data_uri(base_url, filename):
@@ -287,59 +309,56 @@ def collect(host, code, fight_id, key):
         row = HARD_CASTS.setdefault(fid, {}).setdefault(src, {}).setdefault(name, [0, 0])
         row[k] += 1
 
-    while start is not None:
-        page = get_json(host, "report/events/casts/" + code, key,
-                        start=start, end=end, sourceclass=CLASS)
-        for ev in page.get("events", []):
-            ability = ev.get("ability", {})
-            name, src, ts = ability.get("name"), ev.get("sourceID"), ev.get("timestamp", -1)
-            if src in pending and ts - pending[src][1] > 10000:
+    # This class's casts, filtered from the raid's casts (pulled once, shared with every page).
+    for ev in class_casts(host, code, key, start, end):
+        ability = ev.get("ability", {})
+        name, src, ts = ability.get("name"), ev.get("sourceID"), ev.get("timestamp", -1)
+        if src in pending and ts - pending[src][1] > 10000:
+            n0, _, f0 = pending.pop(src)
+            hard(f0, src, n0, 1)
+        if ev.get("type") == "begincast":
+            fid = next((i for s, e, i in windows if s <= ts <= e), None)
+            if fid is None or name not in TRACKED_INDEX or name in TARGET_ONLY or src not in casts[fid]:
+                continue
+            if src in pending:  # started another cast before the last one landed
                 n0, _, f0 = pending.pop(src)
                 hard(f0, src, n0, 1)
-            if ev.get("type") == "begincast":
-                fid = next((i for s, e, i in windows if s <= ts <= e), None)
-                if fid is None or name not in TRACKED_INDEX or name in TARGET_ONLY or src not in casts[fid]:
-                    continue
-                if src in pending:  # started another cast before the last one landed
-                    n0, _, f0 = pending.pop(src)
-                    hard(f0, src, n0, 1)
-                pending[src] = (name, ts, fid)
-                hard(fid, src, name, 0)
-                continue
-            # "cast" = a completed cast (instant, or the end of a cast-time spell).
-            if ev.get("type") != "cast":
-                continue
-            if src in pending and pending[src][0] == name:
-                HARD_DONE.setdefault(src, []).append((pending[src][1], ts, name))
-                del pending[src]
-            # Casts between pulls belong to no fight and are not counted.
-            fid = next((i for s, e, i in windows if s <= ts <= e), None)
-            if fid is None or name not in TRACKED_INDEX or src not in casts[fid]:
-                continue
-            ALL_CASTS.setdefault(src, []).append(ts)
-            if name in OFFENSIVE and ev.get("targetIsFriendly") is False:  # Dispel Magic on an enemy
-                name = OFFENSIVE[name]
-            guid = ability.get("guid")
-            rank = RANK_OF.get(guid)
-            col = "%s|%s" % (name, rank if rank else "id%s" % guid)
-            mine = casts[fid][src]
-            mine[col] = mine.get(col, 0) + 1
-            tgt = ev.get("targetID")
-            if name in TARGET_ONLY:  # dispels, Fear Ward: their own target counts, kept out of the heatmap
-                if tgt is not None:
-                    d = DISPEL_TARGETS.setdefault(fid, {}).setdefault(src, {}).setdefault(col, {})
-                    d[tgt] = d.get(tgt, 0) + 1
-            elif tgt is not None and ev.get("targetIsFriendly", True):
-                tt = targets[fid].setdefault(src, {})
-                tt[tgt] = tt.get(tgt, 0) + 1
-                by_spell = SPELL_TARGETS.setdefault(fid, {}).setdefault(src, {}).setdefault(tgt, {})
-                by_spell[name] = by_spell.get(name, 0) + 1
-            if col not in spells:
-                i = TRACKED_INDEX[name]
-                spells[col] = {"name": name, "short": TRACKED[i][1], "rank": rank, "guid": guid,
-                               "icon": ability.get("abilityIcon", ""),
-                               "order": i * 1000 + (rank or 999)}
-        start = page.get("nextPageTimestamp")
+            pending[src] = (name, ts, fid)
+            hard(fid, src, name, 0)
+            continue
+        # "cast" = a completed cast (instant, or the end of a cast-time spell).
+        if ev.get("type") != "cast":
+            continue
+        if src in pending and pending[src][0] == name:
+            HARD_DONE.setdefault(src, []).append((pending[src][1], ts, name))
+            del pending[src]
+        # Casts between pulls belong to no fight and are not counted.
+        fid = next((i for s, e, i in windows if s <= ts <= e), None)
+        if fid is None or name not in TRACKED_INDEX or src not in casts[fid]:
+            continue
+        ALL_CASTS.setdefault(src, []).append(ts)
+        if name in OFFENSIVE and ev.get("targetIsFriendly") is False:  # Dispel Magic on an enemy
+            name = OFFENSIVE[name]
+        guid = ability.get("guid")
+        rank = RANK_OF.get(guid)
+        col = "%s|%s" % (name, rank if rank else "id%s" % guid)
+        mine = casts[fid][src]
+        mine[col] = mine.get(col, 0) + 1
+        tgt = ev.get("targetID")
+        if name in TARGET_ONLY:  # dispels, Fear Ward: their own target counts, kept out of the heatmap
+            if tgt is not None:
+                d = DISPEL_TARGETS.setdefault(fid, {}).setdefault(src, {}).setdefault(col, {})
+                d[tgt] = d.get(tgt, 0) + 1
+        elif tgt is not None and ev.get("targetIsFriendly", True):
+            tt = targets[fid].setdefault(src, {})
+            tt[tgt] = tt.get(tgt, 0) + 1
+            by_spell = SPELL_TARGETS.setdefault(fid, {}).setdefault(src, {}).setdefault(tgt, {})
+            by_spell[name] = by_spell.get(name, 0) + 1
+        if col not in spells:
+            i = TRACKED_INDEX[name]
+            spells[col] = {"name": name, "short": TRACKED[i][1], "rank": rank, "guid": guid,
+                           "icon": ability.get("abilityIcon", ""),
+                           "order": i * 1000 + (rank or 999)}
     for src, (n0, _, f0) in pending.items():  # still casting when the log ends
         hard(f0, src, n0, 1)
 
@@ -942,6 +961,29 @@ def hp_events(host, code, key, first, last):
     return _HP_EVENTS[k]
 
 
+_ALL_CASTS = {}
+
+
+def all_casts(host, code, key, first, last):
+    """Every cast event in [first, last], everyone's, with health readings; pulled once per run.
+
+    The class pages filter this (class_casts) instead of each asking for their own casts."""
+    k = (host, code, first, last)
+    if k not in _ALL_CASTS:
+        _ALL_CASTS[k] = pull_events(host, code, key, "casts", first, last, includeResources="true")
+    return _ALL_CASTS[k]
+
+
+def class_casts(host, code, key, first, last, names=None, any_class=False):
+    """Cast events of this page's class in [first, last] (what sourceclass=CLASS asks the API for),
+    only of these spells when names is given; any_class: every player's, not just this class's."""
+    meta = get_json(host, "report/fights/" + code, key)
+    mine = {a["id"] for a in meta.get("friendlies", []) if any_class or a.get("type") == CLASS}
+    names = set(names) if names is not None else None
+    return [ev for ev in all_casts(host, code, key, first, last)
+            if ev.get("sourceID") in mine and (names is None or ev.get("ability", {}).get("name") in names)]
+
+
 _HEALTH = {}
 
 
@@ -957,7 +999,7 @@ def player_health(host, code, key, first, last, ids):
     k = (host, code, first, last)
     if k not in _HEALTH:
         dmg, heal = hp_events(host, code, key, first, last)
-        casts = pull_events(host, code, key, "casts", first, last, includeResources="true")
+        casts = all_casts(host, code, key, first, last)
         series = {}
         for evs in (dmg, heal, casts):
             for ev in evs:
@@ -1022,8 +1064,7 @@ def collect_cross(host, code, key, fights, priests, comp):
 
     out = {f["id"]: {"players": {}, "dest": {}} for f in fights}
     started = {}  # (priest, spell) -> begincast timestamp
-    flt = "ability.name in (%s)" % ", ".join('"%s"' % s for s in CROSS_SPELLS)
-    for ev in pull_events(host, code, key, "casts", first, last, sourceclass=CLASS, filter=flt):
+    for ev in class_casts(host, code, key, first, last, CROSS_SPELLS):
         src, name, ts = ev.get("sourceID"), ev.get("ability", {}).get("name"), ev["timestamp"]
         if src not in priests:
             continue
@@ -1177,8 +1218,7 @@ def collect_clutch(host, code, key, fights, priests, comp, enemies=None):
         return out
 
     moments, started, answered = [], {}, set()
-    flt = "ability.name in (%s)" % ", ".join('"%s"' % s for s in CLUTCH_HARD + CLUTCH_INSTANT + tuple(CLUTCH_SPECIAL))
-    for ev in pull_events(host, code, key, "casts", first, last, sourceclass=CLASS, filter=flt):
+    for ev in class_casts(host, code, key, first, last, CLUTCH_HARD + CLUTCH_INSTANT + tuple(CLUTCH_SPECIAL)):
         src, spell, ts = ev.get("sourceID"), ev.get("ability", {}).get("name"), ev["timestamp"]
         if src not in priests:
             continue
@@ -1531,7 +1571,7 @@ def collect_trinkets(host, code, key, meta, fights, priests, scopes):
     start = first
     while start is not None:
         page = get_json(host, "report/events/summary/" + code, key, start=start, end=last,
-                        filter='type = "combatantinfo"')
+                        filter='type="combatantinfo"')  # same as the others, so it's asked once
         for ev in page.get("events", []):
             src = ev.get("sourceID")
             if ev.get("type") != "combatantinfo" or src not in priests:
@@ -1900,9 +1940,7 @@ def collect_dispels(host, code, key, meta, fights, priests, comp, scopes):
         st["byTgt"][k] = st["byTgt"].get(k, 0) + 1
 
     # 3. Decisions: each dispel cast and the target it went to.
-    names = sorted(DISPELS)
-    flt = "ability.name in (%s)" % ", ".join('"%s"' % n for n in names)
-    for ev in pull_events(host, code, key, "casts", first, last, sourceclass=CLASS, filter=flt):
+    for ev in class_casts(host, code, key, first, last, DISPELS):
         src, tgt, ts = ev.get("sourceID"), ev.get("targetID"), ev["timestamp"]
         if ev.get("type") != "cast" or src not in priests or ev.get("ability", {}).get("guid") in NOT_DISPELS:
             continue
@@ -2086,8 +2124,7 @@ def collect_shields(host, code, key, meta, fights, priests, comp):
         fw = fight_of(s0)
         cuts.setdefault(t, []).append((s0, fw[1] if fw else s0, n))
     shouts = {}
-    taunts = 'ability.name in ("Challenging Shout", "Challenging Roar")'
-    for ev in pull_events(host, code, key, "casts", first, last, filter=taunts):
+    for ev in class_casts(host, code, key, first, last, ("Challenging Shout", "Challenging Roar"), any_class=True):
         if ev.get("type") == "cast":
             shouts.setdefault(ev.get("sourceID"), []).append((ev["timestamp"], ev.get("ability", {}).get("name", "?")))
 
@@ -2164,7 +2201,9 @@ def collect_tables(host, code, key, meta, fights, single, priests, casts, spells
     actor_icons = {}  # priest id -> spec icon name such as "Priest-Holy"
 
     def scope(label, kind, group, start, end, **extra):
-        args = dict(start=start, end=end, sourceclass=CLASS, **extra)
+        # No class filter: the tables list every player, and the same request serves all three
+        # class pages (get_json keeps the response); each page picks out its own players below.
+        args = dict(start=start, end=end, **extra)
         heal = get_json(host, "report/tables/healing/" + code, key, **args)
         cast_table = get_json(host, "report/tables/casts/" + code, key, **args)
         players = {}
@@ -2394,9 +2433,13 @@ def write_pdf(path, lines):
 
 # ---------------------------------------------------------------- HTML
 
-def write_html(path, data, url):
-    """Fill report_template.html with the report data as JSON."""
-    data = dict(data, source=url, built=datetime.datetime.now().isoformat(timespec="seconds"))
+def write_html(path, data, url=None):
+    """Fill report_template.html with the report data as JSON.
+
+    url None: the data comes from a page built before (--template), so it keeps its own source
+    and build time (the page matches composition edits saved in a browser to that build time)."""
+    if url is not None:
+        data = dict(data, source=url, built=datetime.datetime.now().isoformat(timespec="seconds"))
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     with open(TEMPLATE, encoding="utf-8") as f:
         page = fill_template(f.read(), data.get("cls") or {"name": "Priest", "hot": "Renew", "hotSecs": 15})
@@ -2620,6 +2663,57 @@ def apply_comp_file(comp, path, code):
     return comp
 
 
+def retemplate(root, codes=()):
+    """--template: refill every built page under root with the current report_template.html.
+
+    Each page keeps the data it was built with, so nothing is asked of Warcraft Logs and the
+    numbers don't change; only the page's look and code do. A section whose data the page doesn't
+    have (data-need in the template) is left off the page; those are listed, since showing them
+    takes a full build of that log. codes: only these logs' folders (default: all).
+    """
+    import re
+    with open(TEMPLATE, encoding="utf-8") as f:
+        template = f.read()
+
+    def has(D, path):
+        for k in path.split("."):
+            if isinstance(D, list) and k.isdigit() and int(k) < len(D):
+                D = D[int(k)]
+            elif isinstance(D, dict) and D.get(k) is not None:
+                D = D[k]
+            else:
+                return False
+        return True
+
+    done, gaps = 0, []
+    for name in sorted(os.listdir(root)):
+        folder = os.path.join(root, name)
+        if not os.path.isdir(folder) or (codes and name not in codes):
+            continue
+        for cls in PAGES:
+            path = os.path.join(folder, PAGE_FILE[cls])
+            D = page_data(path)
+            if not D:
+                continue
+            page = fill_template(template, D.get("cls") or {"name": cls})
+            missing = [title.strip() for need, title in re.findall(r'data-need="([^"]+)"[^>]*>([^<]+)<', page)
+                       if not has(D, need)]
+            if missing:
+                gaps.append("%s %s page: %s" % (name, cls.lower(), ", ".join(missing)))
+            write_html(path, D)
+            done += 1
+        first = os.path.join(folder, PAGE_FILE[PAGES[0]])
+        if os.path.exists(first):
+            with open(first, encoding="utf-8") as a, open(os.path.join(folder, "index.html"), "w", encoding="utf-8") as b:
+                b.write(a.read())
+    print("Updated %d page%s with the current template; no Warcraft Logs requests." % (done, "" if done == 1 else "s"))
+    if gaps:
+        print("Left off for want of data (a full build of that log shows them):")
+        for g in gaps:
+            print("  " + g)
+    write_listing(root)
+
+
 def main():
     args = sys.argv[1:]
     comp_path, use_comp = None, True
@@ -2635,6 +2729,10 @@ def main():
         del args[i:i + 2]
     if "--list" in args:  # only rebuild the home page's list of logs
         write_listing(SITE_ROOT)
+        return
+    if "--template" in args:  # refill built pages with the current template, no Warcraft Logs requests
+        args.remove("--template")
+        retemplate(SITE_ROOT, set(args))
         return
     if "--comp" in args:
         i = args.index("--comp")
