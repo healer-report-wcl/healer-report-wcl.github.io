@@ -38,6 +38,11 @@
   "effect": "Increases physical damage taken by 8.",
   "type": "Disease"
  },
+ "11428": {
+  "desc": "Inflicts 60 to 80 damage to an enemy, stunning it for 2 sec.",
+  "effect": "Stunned.",
+  "secs": 2
+ },
  "11556": {
   "desc": "Reduces the melee attack power of all enemies within 10 yards by 146 for 30 sec.",
   "effect": "Reduces melee attack power by 146.",
@@ -47,6 +52,11 @@
   "desc": "Wounds the target causing them to bleed for 126 damage over 21 sec.",
   "effect": "Bleeding for 18 damage every 3 seconds.",
   "secs": 21
+ },
+ "11597": {
+  "desc": "Sunders the target's armor, reducing it by 450 per Sunder Armor and causes a high amount of threat. \u00a0Can be applied up to 5 times. \u00a0Lasts 30 sec.",
+  "effect": "Armor decreased by 450.",
+  "secs": 30
  },
  "11672": {
   "desc": "Corrupts the target, causing 666 Shadow damage over 18 sec.",
@@ -70,10 +80,26 @@
   "secs": 20,
   "type": "Magic"
  },
+ "12097": {
+  "desc": "Reduces an enemy's armor by 75% for 20 sec.",
+  "effect": "Armor reduced by 75%.",
+  "secs": 20
+ },
+ "122": {
+  "desc": "Blasts enemies near the caster for [19 * (1)] to [21 * (1)] Frost damage and freezes them in place for up to 8 sec. \u00a0Damage caused may interrupt the effect.",
+  "effect": "Frozen in place.",
+  "secs": 8,
+  "type": "Magic"
+ },
  "12328": {
   "desc": "When activated, increases your physical damage by 20% and makes you immune to Fear effects, but lowers your armor and all resistances by 20%. \u00a0Lasts 30 sec.",
   "effect": "Increases physical damage by 20%. \u00a0Reduces armor and all resistances by 20%. \u00a0Immune to Fear effects.",
   "secs": 30
+ },
+ "12540": {
+  "desc": "Inflicts 20 damage to an enemy and stuns it for up to 4 sec. You will automatically stop attacking. Target must be facing you. Any damage received by the stunned target will revive it.",
+  "effect": "Incapacitated.",
+  "secs": 4
  },
  "12654": {
   "effect": "Deals fire damage every 2 sec.",
@@ -90,10 +116,19 @@
   "secs": 50,
   "type": "Magic"
  },
+ "13445": {
+  "desc": "Inflicts Physical damage to an enemy every 3 sec. for 15 sec.",
+  "effect": "Physical damage inflicted every 3 sec.",
+  "secs": 15
+ },
  "13738": {
   "desc": "Inflicts Physical damage to an enemy every 3 sec. for 15 sec.",
   "effect": "Physical damage inflicted every 3 sec.",
   "secs": 15
+ },
+ "13880": {
+  "effect": "50 Fire damage inflicted every 3 sec.\nArmor reduced by 250.",
+  "secs": 30
  },
  "14295": {
   "desc": "Continuously fires a volley of ammo at the target area, causing 80 Arcane damage to enemy targets within 8 yards every second for 6 sec."
@@ -109,6 +144,17 @@
   "secs": 20,
   "type": "Magic"
  },
+ "14515": {
+  "desc": "Takes control of a humanoid enemy up to level 25 for 15 sec.",
+  "effect": "Charmed.",
+  "secs": 15,
+  "type": "Magic"
+ },
+ "15502": {
+  "desc": "Hacks at nearby enemies, reducing their armor by 0 per Sunder Armor. Can be applied up to 5 times. Lasts 30 sec.",
+  "effect": "Reduced armor.",
+  "secs": 30
+ },
  "15571": {
   "effect": "Dazed.",
   "secs": 4
@@ -118,6 +164,16 @@
   "effect": "Time between attacks increased by 33%.\nMovement speed reduced by 40%.",
   "secs": 10,
   "type": "Magic"
+ },
+ "15655": {
+  "desc": "Inflicts 40 damage to an enemy, stunning it for 2 sec.",
+  "effect": "Stunned.",
+  "secs": 2
+ },
+ "15708": {
+  "desc": "Inflicts 300% weapon damage and leaves the target wounded, reducing the effectiveness of any healing by 50% for 5 sec.",
+  "effect": "Healing effects reduced by 50%.",
+  "secs": 5
  },
  "15732": {
   "desc": "Burns an enemy, then inflicts additional Fire damage every 3 sec. for 21 sec.",
@@ -134,10 +190,26 @@
   "effect": "Nature damage inflicted every 10 sec.\nIncreased Physical damage taken.",
   "type": "Disease"
  },
+ "16790": {
+  "desc": "Inflicts 60 to 80 damage to an enemy and its nearest allies, stunning them for 2 sec. Affects up to 3 targets.",
+  "effect": "Stunned.",
+  "secs": 2
+ },
+ "16856": {
+  "desc": "Inflicts 200% weapon damage and leaves the target wounded, reducing the effectiveness of any healing by 50% for 5 sec.",
+  "effect": "Healing effects reduced by 50%.",
+  "secs": 5
+ },
  "18327": {
   "desc": "Silences nearby enemies, preventing them from casting spells for 10 sec.",
   "effect": "Cannot cast spells.",
   "secs": 10,
+  "type": "Magic"
+ },
+ "18658": {
+  "desc": "Forces the enemy target to sleep for up to 40 sec. \u00a0Any damage will awaken the target. \u00a0Only one target can be forced to hibernate at a time. \u00a0Only works on Beasts and Dragonkin.",
+  "effect": "Asleep.",
+  "secs": 40,
   "type": "Magic"
  },
  "18958": {
@@ -160,6 +232,11 @@
   "desc": "Shouts at an enemy, paralyzing it with terror for 8 sec. and causing all other nearby enemies to flee in fear.",
   "effect": "Intimidated.",
   "secs": 8
+ },
+ "19364": {
+  "desc": "Stomps the ground, stunning nearby enemies for 5 sec.",
+  "effect": "Stunned.",
+  "secs": 5
  },
  "19365": {
   "desc": "Reduces an enemy's casting speed by 50% and increases the time between its attacks by 100% for 15 min.",
@@ -199,6 +276,16 @@
   "secs": 8,
   "type": "Magic"
  },
+ "19448": {
+  "desc": "Inflicts Nature damage to an enemy every 3 sec. for 30 sec.",
+  "effect": "Nature damage inflicted every 3 sec.",
+  "secs": 30,
+  "type": "Poison"
+ },
+ "19450": {
+  "effect": "75 Fire damage inflicted every 3 sec.",
+  "secs": 30
+ },
  "19496": {
   "desc": "Reduces the movement speed of nearby enemies by 60% for 15 sec.",
   "effect": "Movement speed reduced by 60%.",
@@ -210,10 +297,19 @@
   "effect": "Disoriented.",
   "secs": 4
  },
+ "19631": {
+  "desc": "Reduces the armor of nearby enemies by 1000 for 1 min.",
+  "effect": "Armor reduced by 1000."
+ },
  "19635": {
   "desc": "Reduces the Fire resistance of nearby enemies by 50 for 1 min.",
   "effect": "Fire resistance reduced by 50.",
   "type": "Magic"
+ },
+ "19641": {
+  "desc": "Inflicts 1500 Fire damage to enemies in a cone in front of the caster, stunning them for 6 sec.",
+  "effect": "Stunned.\n1500 Fire damage inflicted over 6 sec.",
+  "secs": 6
  },
  "19659": {
   "desc": "Burns 400 mana from nearby enemies every 3 sec. for 5 min. Each point of mana that is destroyed also damages the target from which it is consumed.",
@@ -247,22 +343,74 @@
   "effect": "Healing effects reduced by 75%.",
   "type": "Curse"
  },
+ "19717": {
+  "desc": "Calls down a molten rain, burning all enemies in a selected area for 925 to 1075 Fire damage every 2 sec. for until cancelled.",
+  "effect": "925 to 1075 Fire damage inflicted every 2 sec."
+ },
+ "19771": {
+  "desc": "Inflicts 1500 Physical damage to an enemy over 30 sec.",
+  "effect": "1500 damage inflicted over 30 sec.",
+  "secs": 30
+ },
  "19776": {
   "desc": "Utters a word of darkness, inflicting Shadow damage to an enemy every 3 sec. for 18 sec.",
   "effect": "Shadow damage inflicted every 3 sec.",
   "secs": 18,
   "type": "Magic"
  },
+ "19778": {
+  "desc": "Reduces the melee and ranged attack power of nearby enemies by 300 for 30 sec.",
+  "effect": "Melee and ranged attack power reduced by 300.",
+  "secs": 30
+ },
+ "19780": {
+  "desc": "Inflicts 300 to 400 Fire damage to nearby enemies, knocking them back and stunning them for 2 sec.",
+  "effect": "Stunned.",
+  "secs": 2
+ },
+ "19820": {
+  "desc": "Inflicts 300 damage to an enemy every 2 sec. and slows its movement by 50% for 20 sec.",
+  "effect": "Movement speed reduced by 50%.\n300 Physical damage inflicted every 2 sec.",
+  "secs": 20
+ },
  "19837": {
   "desc": "Places a Blessing on the friendly target, increasing melee attack power by 115 for 5 min. \u00a0Players may only have one Blessing on them per Paladin at any one time.",
   "effect": "Increases melee attack power by 115.",
   "type": "Magic"
+ },
+ "20229": {
+  "desc": "Inflicts 694 to 806 Fire damage to nearby enemies and reduces their movement speed by 50% for 8 sec.",
+  "effect": "Movement speed reduced by 50%.",
+  "secs": 8
+ },
+ "20253": {
+  "effect": "Stunned.",
+  "secs": 3
+ },
+ "20276": {
+  "desc": "Inflicts 463 to 537 damage to an enemy and its nearest allies, stunning them for 2 sec. Affects up to 5 targets.",
+  "effect": "Stunned.",
+  "secs": 2
+ },
+ "20277": {
+  "desc": "Stuns nearby enemies, rendering them unable to move or attack for 4 sec.",
+  "effect": "Stunned.",
+  "secs": 4
  },
  "20294": {
   "desc": "Inflicts 760 to 840 Fire damage to an enemy and scorches it for an additional 380 to 420 damage every 3 sec. for 21 sec.",
   "effect": "380 to 420 Fire damage inflicted every 3 sec.",
   "secs": 21,
   "type": "Magic"
+ },
+ "20475": {
+  "desc": "Throws a bomb at an enemy. After 8 sec., the bomb explodes, inflicting 3200 Fire damage to the target and its nearby allies.",
+  "effect": "3200 Fire damage inflicted to nearby allies after 8 sec.",
+  "secs": 8
+ },
+ "20564": {
+  "effect": "4800 Fire damage inflicted over 8 sec.",
+  "secs": 8
  },
  "20604": {
   "desc": "Takes control of a humanoid enemy up to level 25 for 15 sec.",
@@ -280,11 +428,32 @@
   "secs": 12,
   "type": "Magic"
  },
+ "22247": {
+  "effect": "Movement speed reduced by 80%.\nTime between attacks increased by 400%.\nCasting speed reduced by 80%.",
+  "secs": 6
+ },
  "22274": {
   "desc": "Transforms an enemy into a sheep, forcing it to wander around for up to 20 sec. While wandering, the sheep cannot attack or cast spells, but regenerates very quickly. Only one target can be polymorphed at a time. Only works on beasts, dragons, giants, humanoids, and critters.",
   "effect": "Cannot attack or cast spells.\nHealth regeneration increased.",
   "secs": 20,
   "type": "Magic"
+ },
+ "22275": {
+  "desc": "Calls down a pillar of flame, burning all enemies in a selected area and inflicting additional damage every 2 sec. for 8 sec.",
+  "effect": "Fire damage inflicted every 2 sec.",
+  "secs": 8
+ },
+ "22284": {
+  "effect": "Deals 1315 to 1685 damage every 1 sec.",
+  "secs": 5
+ },
+ "22290": {
+  "effect": "Increases the time between attacks by 100%.",
+  "secs": 6
+ },
+ "22291": {
+  "effect": "Caught in a sandstorm!\nDealing damage to nearby allies.",
+  "secs": 5
  },
  "22335": {
   "desc": "Tosses a bottle of poison at an enemy, inflicting 180 Nature damage every 3 sec. for 30 sec.",
@@ -303,6 +472,11 @@
   "secs": 12,
   "type": "Magic"
  },
+ "22424": {
+  "desc": "Unleashes a wave of flame, inflicting Fire damage to nearby enemies and reducing their movement speed for 6 sec.",
+  "effect": "Reduced movement speed.",
+  "secs": 6
+ },
  "22433": {
   "desc": "Inflicts 925 to 1075 Fire damage to an enemy and increases the Fire damage it takes by 1000 for 20 sec.",
   "effect": "Fire damage taken is increased by 1000.",
@@ -313,6 +487,10 @@
   "effect": "Deals 657 to 843 damage to self and all allies when hit in melee.",
   "secs": 30,
   "type": "Magic"
+ },
+ "22442": {
+  "effect": "Deals 50 damage every 2 sec.",
+  "secs": 6
  },
  "22559": {
   "effect": "Increases the time between attacks by 100%.",
@@ -331,11 +509,29 @@
   "secs": 6,
   "type": "Magic"
  },
+ "22682": {
+  "effect": "1750 to 2250 damage every second.",
+  "secs": 10
+ },
  "22687": {
   "desc": "Reduces healing effects for an enemy by 75% for 6 sec.",
   "effect": "Healing effects reduced by 75%.",
   "secs": 6,
   "type": "Curse"
+ },
+ "22859": {
+  "desc": "Inflicts 150% weapon damage and leaves the target wounded, reducing the effectiveness of any healing by 50% for 5 sec.",
+  "effect": "Healing effects reduced by 50%.",
+  "secs": 5
+ },
+ "22997": {
+  "effect": "Nature damage inflicted every 3 sec.\nPeriodically inflicting Nature damage on nearby party members",
+  "secs": 40
+ },
+ "23023": {
+  "desc": "Sets an enemy aflame, inflicting 3000 Fire damage over 10 sec. and sending it into a state of panic. While the target is affected, the flames periodically scorch its nearby allies for 300 damage as well.",
+  "effect": "You're burning!",
+  "secs": 10
  },
  "23153": {
   "effect": "Burns 50 mana every 1 sec.\nCasting speed reduced by 50%.\nMovement speed reduced by 30%.",
@@ -353,6 +549,39 @@
   "effect": "Deals 250 damage every 5 sec.\nHealing effects reduced by 50%.",
   "type": "Poison"
  },
+ "23170": {
+  "effect": "Periodically stuns for 4 sec."
+ },
+ "23310": {
+  "effect": "Frozen in time!\nHealth reduced by 50%.",
+  "secs": 8
+ },
+ "23331": {
+  "desc": "Unleashes a wave of flame, inflicting Fire damage to nearby enemies and reducing their movement speed for 8 sec.",
+  "effect": "Reduced movement speed.",
+  "secs": 8
+ },
+ "23340": {
+  "effect": "When melee damaged, heals Ebonroc for 25000.",
+  "secs": 8
+ },
+ "23341": {
+  "desc": "Inflicts 139 to 161 Fire damage to an enemy and increases the Fire damage it takes by 150 for 10 sec.",
+  "effect": "Fire damage taken is increased by 150.",
+  "secs": 10
+ },
+ "23364": {
+  "effect": "Stunned.",
+  "secs": 2
+ },
+ "23461": {
+  "desc": "Inflicts 3500 to 4500 Fire damage to enemies in a cone in front of the caster.",
+  "effect": "Deals 938 to 1062 damage every 3 sec.",
+  "secs": 15
+ },
+ "23513": {
+  "effect": "Restores 500 Mana per second.\nRestores 50 Energy per second.\nGenerates 20 Rage per second."
+ },
  "23603": {
   "effect": "Cannot attack or cast spells.",
   "secs": 20,
@@ -363,6 +592,11 @@
   "effect": "Fire damage inflicted every 2 sec.",
   "secs": 8,
   "type": "Magic"
+ },
+ "23861": {
+  "desc": "Inflicts 500 Nature damage to nearby enemies every 1 sec. for 10 sec.",
+  "effect": "500 Nature damage inflicted every 1 sec.",
+  "secs": 10
  },
  "23918": {
   "desc": "Inflicts normal damage plus 1750 to 2250 on nearby enemies, preventing them from spellcasting for 10 sec.",
@@ -376,17 +610,46 @@
   "secs": 10,
   "type": "Magic"
  },
+ "23958": {
+  "effect": "Unable to use the Orb of Domination."
+ },
+ "24002": {
+  "effect": "Time between attacks increased by 150%.\nReduces movement speed by 70%.\nDrains 10 rage per second.\nGetting sleepy...",
+  "secs": 8,
+  "type": "Poison"
+ },
+ "24003": {
+  "effect": "Time between attacks increased by 150%.\nReduces movement speed by 70%.\nDrains 10 rage per second.\nGetting sleepy...",
+  "secs": 8,
+  "type": "Poison"
+ },
  "24011": {
   "desc": "Spits poison at an enemy, inflicting Nature damage, then additional damage every 2 sec. for 10 sec.",
   "effect": "Nature damage inflicted every 2 sec.",
   "secs": 10,
   "type": "Poison"
  },
+ "24048": {
+  "desc": "Inflicts normal damage plus 50 to nearby enemies.",
+  "effect": "Stunned.",
+  "secs": 2
+ },
+ "24049": {
+  "desc": "Inflicts Physical damage to an enemy every 2 sec. for 10 sec.",
+  "effect": "438 to 562 damage inflicted every 2 sec.",
+  "secs": 10
+ },
  "24053": {
   "desc": "Transforms an enemy into a frog, rendering it unable to attack or cast spells for 5 sec.",
   "effect": "Hexed.",
   "secs": 5,
   "type": "Magic"
+ },
+ "24097": {
+  "desc": "Inflicts Nature damage to an enemy every 3 sec. for 30 sec.",
+  "effect": "Nature damage inflicted every 3 sec.",
+  "secs": 30,
+  "type": "Poison"
  },
  "24099": {
   "desc": "Shoots poison at an enemy, inflicting Nature damage, then additional damage every 2 sec. for 10 sec.",
@@ -405,9 +668,32 @@
   "secs": 20,
   "type": "Curse"
  },
+ "24314": {
+  "effect": "Bloodlord Mandokir is watching you closely...",
+  "secs": 6
+ },
+ "24317": {
+  "desc": "Hacks at an enemy's armor, reducing it by 1000 per Sunder Armor. Can be applied up to 5 times. Lasts 20 sec.",
+  "effect": "Reduced armor.",
+  "secs": 20
+ },
  "24321": {
   "effect": "Deals 100 damage every 3 sec.",
   "type": "Poison"
+ },
+ "24327": {
+  "desc": "Drives an enemy target temporarily insane, speeding its attacks by 100% and its movement by 150%, as well as causing it to attack its own allies for 10 sec.",
+  "effect": "Charmed.\nAttack speed increased by 100%.\nMovement speed increased by 150%.",
+  "secs": 10
+ },
+ "24328": {
+  "effect": "Deals 200 damage every 2 sec.",
+  "secs": 10
+ },
+ "24332": {
+  "desc": "Rake the target for 32 to 48 damage and an additional 72 damage over 9 sec.",
+  "effect": "Bleeding for 24 damage every 3 seconds.",
+  "secs": 9
  },
  "24335": {
   "desc": "A stinging shot that puts the target to sleep for 12 sec. \u00a0Any damage will cancel the effect. \u00a0When the target wakes up, the Sting causes 1314 to 1686 Nature damage over 12 sec.",
@@ -425,6 +711,38 @@
   "effect": "250 nature damage inflicted every 10 sec.\nIncreased Physical damage taken by 100.",
   "type": "Disease"
  },
+ "24375": {
+  "desc": "Inflicts normal damage plus 500 to nearby enemies, knocking them back and stunning them for 5 sec.",
+  "effect": "Stunned.",
+  "secs": 5
+ },
+ "24573": {
+  "desc": "Inflicts 500% weapon damage and leaves the target wounded, reducing the effectiveness of any healing by 50% for 5 sec.",
+  "effect": "Healing effects reduced by 50%.",
+  "secs": 5
+ },
+ "24579": {
+  "desc": "Blasts a single enemy for 26 to 46 damage and lowers the melee attack power of all enemies in melee range by 100. \u00a0Effect lasts 4 sec.",
+  "effect": "Melee attack power reduced by 100.",
+  "secs": 4
+ },
+ "24596": {
+  "effect": "Chance to fall down.\nChance to drop melee weapon in combat."
+ },
+ "24600": {
+  "effect": "Stunned.",
+  "secs": 7
+ },
+ "24669": {
+  "desc": "Calls down a molten rain, burning all enemies in a selected area for 500 Fire damage every 2 sec. for 10 sec.",
+  "effect": "500 Fire damage inflicted every 2 sec.",
+  "secs": 10
+ },
+ "24671": {
+  "desc": "Inflicts 875 to 1125 damage to an enemy, stunning it for 2 sec.",
+  "effect": "Stunned.",
+  "secs": 2
+ },
  "25051": {
   "desc": "Hacks at an enemy's armor, reducing it by 1000 per Sunder Armor. Can be applied up to 5 times. Lasts 20 sec.",
   "effect": "Reduced armor.",
@@ -440,10 +758,20 @@
   "effect": "Armor reduced by 240.",
   "secs": 30
  },
+ "25185": {
+  "desc": "Inflict an itch on the target that eventually turns into a poison.",
+  "effect": "Your skin feels itchy",
+  "secs": 8
+ },
  "25187": {
   "effect": "Movement speed reduced by 50%.\n146 damage every 2 seconds.\nIncreased damage from Hive'Zara Stings.",
   "secs": 30,
   "type": "Poison"
+ },
+ "25189": {
+  "desc": "Surrounds an enemy with a cyclone for up to 10 sec. If the target takes any damage, it will break free of the imprisoning winds.",
+  "effect": "Stunned.",
+  "secs": 10
  },
  "25195": {
   "desc": "Forces nearby enemies to speak in Demonic, reducing their casting speed by 75% for 15 sec. Only one curse per warlock can be active on any one target.",
@@ -468,6 +796,11 @@
   "effect": "Deals 438 to 562 nature damage every 1 sec.",
   "secs": 10,
   "type": "Poison"
+ },
+ "25425": {
+  "desc": "Inflicts 1313 to 1687 Nature damage to nearby enemies, reducing their attack speed by 0% and slowing their movement to 1% of normal for 2 sec.",
+  "effect": "Stunned.",
+  "secs": 2
  },
  "25497": {
   "desc": "Spits poison at an enemy, inflicting Nature damage, then additional damage every 2 sec. for 8 sec.",
@@ -590,8 +923,16 @@
   "secs": 12,
   "type": "Poison"
  },
+ "26379": {
+  "desc": "Causes all enemies nearby to be dazed for 6 sec.",
+  "effect": "Dazed.",
+  "secs": 6
+ },
  "26476": {
   "effect": "Deals 150 damage every 5 sec."
+ },
+ "26550": {
+  "desc": "Creates a cloud of lightning that lasts 15 sec., blasting all enemies in a selected area for 657 to 843 Nature damage and inflicting 657 to 843 additional damage every 3 sec."
  },
  "26556": {
   "effect": "Nature damage inflicted every 3 sec.\nPeriodically inflicting Nature damage on nearby party members",
@@ -959,8 +1300,18 @@
   "effect": "85 Physical damage inflicted every 3 sec.",
   "secs": 15
  },
+ "3604": {
+  "desc": "Reduces an enemy's movement speed by 70% for 8 sec.",
+  "effect": "Movement speed reduced by 70%.",
+  "secs": 8
+ },
  "364226": {
   "effect": "Season of Mastery\n\n[ Perished at Level 0][$null\n$null Survivor of the Firelord][$null\n$null Survivor of the Shadow Flame][$null\n$null Survivor of the Old God][$null\n$null Survivor of the Damned]"
+ },
+ "369330": {
+  "desc": "Calls down a molten rain, burning all enemies in a selected area for 925 to 1075 Fire damage every 2 sec. for 6 sec.",
+  "effect": "925 to 1075 Fire damage inflicted every 2 sec.",
+  "secs": 6
  },
  "4507": {
   "effect": "Being taunted.",
@@ -998,6 +1349,15 @@
   "desc": "Stuns nearby enemies, rendering them unable to move or attack for 2 sec.",
   "effect": "Stunned.",
   "secs": 2
+ },
+ "6608": {
+  "effect": "Not wielding a weapon.",
+  "secs": 5
+ },
+ "6713": {
+  "desc": "Disarms an enemy, forcing it to stop wielding its weapon for 6 sec.",
+  "effect": "Not wielding a weapon.",
+  "secs": 6
  },
  "676": {
   "desc": "Disarm the enemy's weapon for 10 sec.",
