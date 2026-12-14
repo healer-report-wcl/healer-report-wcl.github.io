@@ -1481,7 +1481,9 @@ def collect_top_targets(host, code, key, meta, fights, priests, comp, scopes, sp
 #   ("restore", n)     restores n mana
 #   ("heal", s)        heals a target with spell s; value = the healing it did (overhealing kept apart)
 #   ("none",)          a use with no healing value (PvP trinkets and the like)
-#   None               passive (no use)
+#   ("equip", n, m)    passive: +n healing power and m mana per 5 sec, in every pull it was worn
+#   ("regen", s, ms)   passive proc (buff s, ms long): mana regeneration goes on while casting
+#   None               passive with no healing value
 # Effects are from Wowhead Classic. A trinket not listed here still shows, by its item id.
 TRINKETS = {
     23047: ("Eye of the Dead", 28780, ("charges", 450, 5), "+450 healing power on the next 5 heals within 30 sec"),
@@ -1504,11 +1506,15 @@ TRINKETS = {
     22678: ("Talisman of Ascendance", 28200, ("build", 75, 5, 28204),
             "next 5 spells in 20 sec each add +75 healing, stacking to +375; ends on the 6th spell (shows as Ascendance)"),
     11819: ("Second Wind", None, ("restore", 300), "restores 30 mana a second for 10 sec"),
-    12930: ("Briarwood Reed", None, None, "passive: +spell damage and healing"),
-    13966: ("Mark of Tyranny", None, None, "passive: +healing, armor and shadow resistance"),
+    12930: ("Briarwood Reed", None, ("equip", 29, 0), "passive: +29 spell damage and healing"),
+    13966: ("Mark of Tyranny", None, None, "passive: armor, arcane resistance and dodge (a tanking trinket)"),
     19431: ("Styleen's Impeding Scarab", None, None, "passive: block and armor (a tanking trinket)"),
-    18472: ("Royal Seal of Eldre'Thalas", None, None, "passive: +healing"),
+    18472: ("Royal Seal of Eldre'Thalas", None, ("equip", 22, 0), "passive: +22 healing and +150 armor"),
     17774: ("Mark of the Chosen", None, None, "passive: chance when hit to raise all stats for 1 min"),
+    17744: ("Heart of Noxxion", None, ("none",), "removes a poison effect"),
+    18634: ("Gyrofreeze Ice Reflector", None, ("none",), "reflects Frost spells for 5 sec"),
+    20512: ("Sanctified Orb", None, ("none",), "+3% critical strike chance for 25 sec (crit isn't valued here)"),
+    19812: ("Rune of the Dawn", None, None, "passive: +48 spell damage against undead"),
     # Use trinkets that leave no buff: their use is a cast (CAST_OF)
     23027: ("Warmth of Forgiveness", None, ("restore", 500), "restores 500 mana (shows as Mana Infusion)"),
     18637: ("Major Recombobulator", None, ("heal", 23064),
@@ -1516,22 +1522,29 @@ TRINKETS = {
     4397: ("Gnomish Cloaking Device", None, ("none",), "invisibility for 10 sec (shows as Cloaking)"),
     11122: ("Carrot on a Stick", None, None, "passive: mount speed"),
     # Druid passives seen (healing and feral)
-    18470: ("Royal Seal of Eldre'Thalas", None, None, "passive: +healing"),
+    18470: ("Royal Seal of Eldre'Thalas", None, ("equip", 44, 0), "passive: +44 healing"),
     11815: ("Hand of Justice", None, None, "passive: chance of an extra melee attack (feral)"),
     13965: ("Blackhand's Breadth", None, None, "passive: +crit (feral)"),
     22321: ("Heart of Wyrmthalak", None, None, "passive: chance on hit to deal fire damage (feral)"),
-    19395: ("Rejuvenating Gem", None, None, "passive: +healing and mana regeneration"),
-    18469: ("Royal Seal of Eldre'Thalas", None, None, "passive: +healing"),
-    19288: ("Darkmoon Card: Blue Dragon", None, None, "passive: chance on cast for full mana regeneration while casting"),
+    19395: ("Rejuvenating Gem", None, ("equip", 66, 9), "passive: +66 healing, 9 mana per 5 sec"),
+    18469: ("Royal Seal of Eldre'Thalas", None, ("equip", 33, 4), "passive: +33 healing, 4 mana per 5 sec"),
+    19288: ("Darkmoon Card: Blue Dragon", None, ("regen", 23684, 15000),
+            "passive: 2% chance on a spell cast that mana regeneration continues in full while casting, for 15 sec "
+            "(shows as Aura of the Blue Dragon)"),
 }
 # Longest each buff lasts; a use never runs past this, even when its end is missing from the log.
 # Trinkets whose use is logged as a cast of this spell, not a buff.
 CAST_OF = {23027: 28760, 18637: 23064, 4397: 4079}
 BUFF_MS = {28780: 30000, 24659: 20000, 23271: 15000, 28779: 20000, 24546: 15000, 15646: 10000,
-           26467: 30000, 23733: 20000, 28200: 20000, 23276: 10000}
+           26467: 30000, 23733: 20000, 28200: 20000, 23276: 10000, 24354: 20000, 27675: 15000, 23684: 15000}
+# Use trinkets that also have a passive part: (+healing, mana per 5 sec) while worn.
+EQUIP_PART = {23047: (70, 0), 23046: (40, 0), 11832: (12, 0), 11819: (22, 0), 23027: (0, 10)}
 # Healing power coefficients (share of +healing a heal gets), Classic Era healer spells.
 # HoTs are per tick: Renew 100% over 5 ticks, Rejuvenation 80% over 4. Regrowth's entry is its
 # direct heal (28.6%); its HoT gets 70% more, spread over its ticks (HOT_PART).
+# Lower ranks of Lesser Heal and Healing Touch have shorter casts, so a smaller share (cast time / 3.5).
+RANK_CAST = {("Lesser Heal", 1): 1.5, ("Lesser Heal", 2): 2.0,
+             ("Healing Touch", 1): 1.5, ("Healing Touch", 2): 2.0, ("Healing Touch", 3): 2.5, ("Healing Touch", 4): 3.0}
 HEAL_COEF = {"Flash Heal": 1.5 / 3.5, "Heal": 3 / 3.5, "Greater Heal": 3 / 3.5, "Lesser Heal": 2.5 / 3.5,
              "Renew": 1.0 / 5, "Prayer of Healing": 3 / 3.5 / 3, "Desperate Prayer": 1.5 / 3.5,
              "Holy Nova": 1.5 / 3.5 / 3,
@@ -1550,7 +1563,9 @@ LOW_RANK_LEVEL = {("Holy Light", 1): 1, ("Holy Light", 2): 6, ("Holy Light", 3):
 
 def heal_coef(ev):
     """Share of +healing that a heal event gets (its spell's coefficient, cut for low ranks)."""
-    return HEAL_COEF.get(ev.get("ability", {}).get("name"), 0) * rank_factor(ev)
+    ab = ev.get("ability", {})
+    ct = RANK_CAST.get((ab.get("name"), RANK_OF.get(ab.get("guid"))))
+    return (ct / 3.5 if ct else HEAL_COEF.get(ab.get("name"), 0)) * rank_factor(ev)
 
 
 def rank_factor(ev):
@@ -1558,6 +1573,28 @@ def rank_factor(ev):
     ab = ev.get("ability", {})
     lvl = LOW_RANK_LEVEL.get((ab.get("name"), RANK_OF.get(ab.get("guid"))))
     return 1 - max(0, 20 - lvl) * 0.0375 if lvl else 1
+HOT_TICKS = {"Regrowth": 7}  # ticks of the HoT part of a heal that also lands a direct heal
+PASSIVE_MODELS = ("equip", "regen")
+HASTE_MANA_CUT = 0.05  # Hazza'rah's Charm of Healing: healing spells cost 5% less in the buff
+
+
+def power_coef(ev):
+    """Share of +healing power a heal event gets: heal_coef, except the HoT ticks of a heal that
+    also lands a direct heal (Regrowth), which share HOT_PART of it."""
+    name = ev.get("ability", {}).get("name")
+    if ev.get("tick") and name in HOT_PART:
+        return HOT_PART[name] / HOT_TICKS.get(name, 7) * rank_factor(ev)
+    return heal_coef(ev)
+
+
+def regen_per_sec(spirit):
+    """Mana a second from spirit, outside the 5 second rule (Classic Era: a tick every 2 sec of
+    12.5 + spirit/4 for priests, 15 + spirit/5 for paladins and druids). Talents that keep some
+    regeneration going while casting (Meditation, Reflection) aren't counted."""
+    tick = 12.5 + spirit / 4 if CLASS == "Priest" else 15 + spirit / 5
+    return tick / 2
+
+
 TRINKET_CLASSES = ("Priest", "Paladin", "Druid")  # pages with a Trinket Usage section
 PREPULL_MS = 60000  # a use this long before a pull, with its buff still up at the pull, is a pre-pull use
 
@@ -1631,6 +1668,7 @@ def collect_trinkets(host, code, key, meta, fights, priests, scopes):
 
     # Gear: the trinket slots (13th and 14th items) of each priest, over every pull.
     gear, icons = {}, {}
+    logged = {}  # player -> [(time, trinket ids, spirit)] at each pull with gear logged
     start = first
     while start is not None:
         page = get_json(host, "report/events/summary/" + code, key, start=start, end=last,
@@ -1639,13 +1677,26 @@ def collect_trinkets(host, code, key, meta, fights, priests, scopes):
             src = ev.get("sourceID")
             if ev.get("type") != "combatantinfo" or src not in priests:
                 continue
+            ids = []
             for it in ev.get("gear", [])[12:14]:
                 if it.get("id"):
+                    ids.append(it["id"])
                     gear.setdefault(src, [])
                     if it["id"] not in gear[src]:
                         gear[src].append(it["id"])
                     icons[it["id"]] = it.get("icon", "")
+            logged.setdefault(src, []).append((ev["timestamp"], ids, ev.get("spirit") or 0))
         start = page.get("nextPageTimestamp")
+
+    def worn_at(src, t):
+        """(trinket ids, spirit) of a player at time t: the gear logged at the latest pull that logged it
+        (boss pulls; trash pulls carry the gear from before), else the first one logged."""
+        rows = sorted(logged.get(src, []), key=lambda r: r[0])
+        if not rows:
+            return [], 0
+        before = [r for r in rows if r[0] <= t + 1000]
+        r = before[-1] if before else rows[0]
+        return r[1], r[2]
 
     # Uses of known trinkets: their buff on the priest wearing them.
     uses = []  # (start, end, priest, item, use)
@@ -1670,7 +1721,8 @@ def collect_trinkets(host, code, key, meta, fights, priests, scopes):
     # Unlisted trinkets: a cast with the item's icon is a use (no value known).
     # Listed use trinkets with no buff to read (Second Wind) are found the same way, and keep their value.
     unknown_icon = {icons[i]: i for i in icons if icons[i] and (
-        i not in TRINKETS or (TRINKETS[i][1] is None and TRINKETS[i][2] and i not in CAST_OF))}
+        i not in TRINKETS or (TRINKETS[i][1] is None and TRINKETS[i][2] and i not in CAST_OF
+                              and TRINKETS[i][2][0] not in PASSIVE_MODELS))}
     if unknown_icon:
         for ev in pull_events(host, code, key, "casts", 0, duration, sourceclass=CLASS):
             src, ab = ev.get("sourceID"), ev.get("ability", {})
@@ -1700,6 +1752,31 @@ def collect_trinkets(host, code, key, meta, fights, priests, scopes):
     for src, rows in HARD_DONE.items():
         if rows:
             avg_cast[src] = sum(max(1500, e - b) for b, e, _ in rows) / len(rows)
+    # Casts by the class, for HoT snapshots, mana costs and the effective value.
+    import bisect
+    starts = [w[0] for w in windows]
+
+    def fid_at(t):
+        k = bisect.bisect_right(starts, t) - 1
+        return windows[k][2] if k >= 0 and t <= windows[k][1] else None
+
+    casts_of, hot_cast = {}, {}  # player -> [(time, guid, name)]; (player, target, HoT) -> [times]
+    for ev in class_casts(host, code, key, first, last):
+        if ev.get("type") != "cast" or ev.get("sourceID") not in priests:
+            continue
+        ab = ev.get("ability", {})
+        casts_of.setdefault(ev["sourceID"], []).append((ev["timestamp"], ab.get("guid"), ab.get("name")))
+        if ab.get("name") in HOT_TOTAL or ab.get("name") in HOT_PART:
+            hot_cast.setdefault((ev["sourceID"], ev.get("targetID"), ab.get("name")), []).append(ev["timestamp"])
+
+    def cast_time(ev):
+        """When the heal was cast: a HoT tick keeps the +healing it had when its HoT was cast."""
+        if not ev.get("tick"):
+            return ev["timestamp"]
+        ts = hot_cast.get((ev["sourceID"], ev.get("targetID"), ev.get("ability", {}).get("name")), [])
+        k = bisect.bisect_right(ts, ev["timestamp"]) - 1
+        return ts[k] if k >= 0 else ev["timestamp"]
+
     tick_eff = {}  # (player, HoT) -> [healing, healing + overhealing] of its ticks
     for ev in heals:
         if ev.get("tick"):
@@ -1730,7 +1807,8 @@ def collect_trinkets(host, code, key, meta, fights, priests, scopes):
     def stats(fid, src, item):
         return per.setdefault(fid, {}).setdefault(src, {}).setdefault(
             item, {"uses": 0, "pre": 0, "heal": 0, "buffed": 0, "charges": 0, "chargesMax": 0,
-                   "savedMs": 0, "extra": 0.0, "casts": 0, "mana": 0, "over": 0})
+                   "savedMs": 0, "extra": 0.0, "casts": 0, "mana": 0, "over": 0,
+                   "pulls": 0, "procs": 0, "regenMs": 0, "eqHeal": 0, "eqBuffed": 0, "eqMana": 0})
 
     for lo, hi, src, item, s in uses:
         fid, pre = fight_at(lo), False
@@ -1775,10 +1853,10 @@ def collect_trinkets(host, code, key, meta, fights, priests, scopes):
             for t, before, after in drops:
                 st["buffed"] += 1
                 st["heal"] += bonus_at(src, t, model[1] * before)
-        elif model[0] == "power":
+        elif model[0] == "power":  # heals cast in the buff (a HoT's ticks can land after it)
             for ev in heals:
-                if ev["sourceID"] == src and lo <= ev["timestamp"] <= hi:
-                    coef = heal_coef(ev)
+                if ev["sourceID"] == src and lo <= ev["timestamp"] <= hi + 25000 and lo <= cast_time(ev) <= hi:
+                    coef = power_coef(ev)
                     if coef:
                         st["buffed"] += 1
                         st["heal"] += max(0, round(model[1] * coef - (ev.get("overheal") or 0)))
@@ -1790,6 +1868,10 @@ def collect_trinkets(host, code, key, meta, fights, priests, scopes):
                     st["savedMs"] += max(0, max(1500, ct / (1 - model[1])) - max(1500, ct))
             if avg_cast.get(src):
                 st["extra"] = round(st["savedMs"] / avg_cast[src], 2)
+            # Hazza'rah's Charm also takes 5% off the mana cost of healing spells.
+            for ts_, guid, name in casts_of.get(src, []):
+                if lo <= ts_ <= hi and name in HEAL_COEF:
+                    st["mana"] += round((spell_cost(guid) or 0) * HASTE_MANA_CUT)
         elif model[0] == "mana":
             n = sum(1 for ts_ in ALL_CASTS.get(src, []) if lo <= ts_ <= hi)
             st["casts"] += n
@@ -1831,6 +1913,57 @@ def collect_trinkets(host, code, key, meta, fights, priests, scopes):
                 if before:
                     st["heal"] += bonus_at(src, ts_, model[1] * before)
 
+    # Passive trinkets, in every pull they were worn in (gear logged at boss pulls, carried to the trash after).
+    worn_items = {i for ids in gear.values() for i in ids}
+    regen_buffs = {}  # (player, buff) -> uses of a "regen" proc
+    for item in worn_items:
+        m = (TRINKETS.get(item) or (None, None, None))[2]
+        if m and m[0] == "regen" and (None, m[1]) not in regen_buffs:
+            regen_buffs[(None, m[1])] = True
+            evs = {}
+            for ev in pull_events(host, code, key, "buffs", 0, duration, abilityid=m[1], hostility=0):
+                if ev.get("targetID") in priests:
+                    evs.setdefault(ev["targetID"], []).append((ev["timestamp"], ev.get("type"), ev.get("stack")))
+            for tgt, e in evs.items():
+                regen_buffs[(tgt, m[1])] = buff_sessions(e, m[2])
+    heals_of = {}
+    for ev in heals:
+        heals_of.setdefault(ev["sourceID"], []).append(ev)
+    for ws, we, fid in windows:
+        for src in priests:
+            ids, spirit = worn_at(src, ws)
+            for item in ids:
+                m = (TRINKETS.get(item) or (None, None, None))[2]
+                part = (m[1], m[2]) if m and m[0] == "equip" else EQUIP_PART.get(item)
+                if not part and not (m and m[0] == "regen"):
+                    continue
+                st = stats(fid, src, item)
+                st["pulls"] += 1
+                if part:  # +healing on every heal of the pull, mana per 5 sec over its length
+                    for ev in heals_of.get(src, []):
+                        if ws <= ev["timestamp"] <= we:
+                            coef = power_coef(ev)
+                            if coef and part[0]:
+                                st["eqBuffed"] += 1
+                                st["eqHeal"] += max(0, round(part[0] * coef - (ev.get("overheal") or 0)))
+                    st["eqMana"] += round(part[1] / 5 * (we - ws) / 1000)
+                if m and m[0] == "regen":  # while the proc is up, regeneration goes on in the 5 sec after each cast
+                    per_sec = regen_per_sec(spirit)
+                    casts = ALL_CASTS.get(src, [])
+                    for s in regen_buffs.get((src, m[1]), []):
+                        lo, hi = max(s["start"], ws), min(s["end"], we)
+                        if hi <= lo or not (ws <= s["start"] <= we):
+                            continue
+                        st["procs"] += 1
+                        covered, upto = 0, lo
+                        for c in sorted(t for t in casts if lo - 5000 <= t <= hi):
+                            a, b = max(c, upto), min(c + 5000, hi)
+                            if b > a:
+                                covered += b - a
+                                upto = b
+                        st["regenMs"] += covered
+                        st["mana"] += round(per_sec * covered / 1000)
+
     for sc in scopes:
         out = {}
         for fid in sc["fights"]:
@@ -1843,7 +1976,49 @@ def collect_trinkets(host, code, key, meta, fights, priests, scopes):
             for o in items.values():
                 o["extra"] = round(o["extra"], 1)
                 o["savedMs"] = round(o["savedMs"])
+        # Effective value: everything as healing. Mana buys casts of the player's most cast heal
+        # (its base mana cost from Wowhead), each worth what that spell healed per cast in this view;
+        # casting time saved buys casts worth their average hard cast (Greater Heal for Hazza'rah's).
+        fights_in = set(sc["fights"])
+        rates = {}
+        for src_s, items in out.items():
+            src = int(src_s)
+            n_by, name_of, eff_by, eff_name = {}, {}, {}, {}
+            for ts_, guid, name in casts_of.get(src, []):
+                if name in HEAL_COEF and fid_at(ts_) in fights_in:
+                    n_by[guid] = n_by.get(guid, 0) + 1
+                    name_of[guid] = name
+            for ev in heals_of.get(src, []):
+                if fid_at(ev["timestamp"]) in fights_in:
+                    ab = ev.get("ability", {})
+                    eff_by[ab.get("guid")] = eff_by.get(ab.get("guid"), 0) + (ev.get("amount") or 0)
+                    eff_name[ab.get("name")] = eff_name.get(ab.get("name"), 0) + (ev.get("amount") or 0)
+
+            def per_cast(guids):
+                """Healing per cast of these spells. Paladin heals are logged under another spell id than
+                their cast (Flash of Light: cast 19943, heal 19993): then all ranks of the spell by name."""
+                if not guids:
+                    return 0
+                if all(g in eff_by for g in guids):
+                    n = sum(n_by[g] for g in guids)
+                    return sum(eff_by[g] for g in guids) / n if n else 0
+                names = {name_of[g] for g in guids}
+                n = sum(c for g, c in n_by.items() if name_of[g] in names)
+                return sum(eff_name.get(nm, 0) for nm in names) / n if n else 0
+
+            std = max((g for g in n_by if spell_cost(g)), key=lambda g: n_by[g], default=None)
+            hard_names = {nm for _, _, nm in HARD_DONE.get(src, [])}
+            r = {"spell": name_of.get(std, ""), "rank": RANK_OF.get(std), "cost": spell_cost(std) if std else 0,
+                 "per": round(per_cast([std])) if std else 0,
+                 "perHard": round(per_cast([g for g in n_by if name_of[g] in hard_names]))}
+            rates[src_s] = r
+            for item, o in items.items():
+                mana = o["mana"] + o["eqMana"]
+                o["manaCasts"] = round(mana / r["cost"], 1) if r["cost"] else 0
+                # extra casts are counted in average hard casts (time saved / average hard cast time)
+                o["eff"] = round(o["heal"] + o["eqHeal"] + o["manaCasts"] * r["per"] + o["extra"] * r["perHard"])
         sc["trinkets"] = out
+        sc["trinketRates"] = rates
 
     items = {}
     for i, ic in icons.items():
@@ -1903,6 +2078,34 @@ def spell_text(guid):
     with open(WOWHEAD_CACHE, "w", encoding="utf-8") as fh:
         json.dump(cache, fh, indent=1, sort_keys=True)
     return out
+
+
+def spell_cost(guid):
+    """A spell's base mana cost from Wowhead (Classic Era logs don't record costs), or None.
+    Kept in the same cache file as spell_text, as "cost:<id>". Talents that lower costs
+    (Improved Healing, Tranquil Spirit, Illumination) aren't in it."""
+    import re
+    try:
+        with open(WOWHEAD_CACHE, encoding="utf-8") as fh:
+            cache = json.load(fh)
+    except (OSError, ValueError):
+        cache = {}
+    k = "cost:%d" % guid
+    if k in cache:
+        return cache[k]
+    try:
+        req = urllib.request.Request("https://nether.wowhead.com/classic/tooltip/spell/%d" % guid,
+                                     headers={"User-Agent": "healer-report/1.0"})
+        d = json.load(urllib.request.urlopen(req, timeout=20))
+        m = re.search(r"(\d+)\s+Mana", re.sub(r"<[^>]+>", " ", d.get("tooltip") or ""))
+        cost = int(m.group(1)) if m else None
+    except Exception as e:
+        print("  Wowhead: no mana cost for spell %s (%s)" % (guid, e))
+        return None
+    cache[k] = cost
+    with open(WOWHEAD_CACHE, "w", encoding="utf-8") as fh:
+        json.dump(cache, fh, indent=1, sort_keys=True)
+    return cost
 
 
 DISPEL_GRACE_MS = 1500   # an own-group debuff counts as waiting once it has been up this long

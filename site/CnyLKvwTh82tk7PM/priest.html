@@ -157,6 +157,8 @@
   .tr-pas:hover { opacity: .9; }
   .tr-sub { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
   .tr-val { font-size: 14px; } .tr-val b { font-weight: 700; }
+  #trinkets td.tr-eff { font-weight: 600; cursor: help; }
+  #trinkets td.tr-tot { font-size: 15px; border-left: 1px solid var(--line, #ffffff14); }
   #trinkets tbody tr:nth-child(even) td { background: none; }
   #dispels a.dbf { display: block; border-radius: 6px; }
   #dispels a.dbf:hover img, #dispels a.dbf:hover .ab { box-shadow: 0 0 0 2px var(--accent); }
@@ -386,12 +388,21 @@
   <div class="scroll"><table id="dprio"></table></div>
 
   <!--TRINKETS--><div class="section renew-head" data-need="trinkets">Trinket Usage</div>
-  <p class="hint">Each priest's use trinkets (from the gear logged at each pull) and how they were used. <b>Uses</b> counts uses
+  <p class="hint">Each priest's use trinkets (from the gear logged at each pull) and how they were used, and what their
+    passive +healing and mana trinkets gave. <b>Uses</b> counts uses
     during pulls; <b>Pre-pull</b> counts uses up to a minute before a pull whose buff was still up when it started.
     <b>Value</b> estimates what the trinket gave: for +healing trinkets, the extra healing that landed (each heal's bonus is the
-    spell's share of the +healing, less any overhealing on it, so a bonus spent on overhealing counts for nothing); for cast-time
-    trinkets, the cast time saved and the extra casts that is worth; for mana trinkets, the mana saved or restored; for shield trinkets, what the shields absorbed. A priest with no
-    use trinkets has an empty row; their passive trinkets show faded. Same view buttons as above.</p>
+    spell's share of the +healing, less any overhealing on it, so a bonus spent on overhealing counts for nothing; a HoT cast in
+    the buff keeps the bonus on all its ticks, as in the game); for cast-time
+    trinkets, the cast time saved and the extra casts that is worth; for mana trinkets, the mana saved or restored; for shield trinkets, what the shields absorbed.
+    <b>Passive</b> trinkets count in every pull they were worn in (gear is logged at boss pulls; trash pulls carry the gear from
+    the boss before): their +healing is valued like a +healing buff over the whole pull, their mana per 5 sec over the pull's
+    length, and Darkmoon Card: Blue Dragon by the spirit regeneration its procs kept going in the 5 seconds after each cast.
+    A use trinket's own passive bonus (Eye of the Dead's +70 healing) counts the same way, under its row.
+    <b>Effective</b> puts every value in healing, so priests are ranked by their <b>Total</b>: mana is turned into casts of
+    the player's most cast heal (its base mana cost from Wowhead: talents that lower costs aren't counted) at what that spell
+    healed per cast for them in this view, and casting time saved into extra casts at their average hard cast. A rough guide: it assumes the extra mana or time would all have gone into healing. Hover
+    an Effective number for how it was made up. Passive trinkets with no healing value show faded. Same view buttons as above.</p>
   <div class="scopes" id="tscopes"></div>
   <div class="scroll"><table id="trinkets"></table></div><!--/TRINKETS-->
 
@@ -1704,34 +1715,64 @@ renderCross();
 function renderTrinkets() {
   if (!$("trinkets") || !D.trinkets) return;
   const sc = D.scopes[scopeIx], TR = D.trinkets, S = sc.trinkets || {};
-  const ids = Object.keys(sc.players).sort((a, b) => (sc.players[b].heal || 0) - (sc.players[a].heal || 0));
+  const R = sc.trinketRates || {}, hasEff = Object.keys(R).length > 0;
+  // Each player's trinkets worth in healing, summed: the ranking (pages built before it: total healing).
+  const total = pid => Object.values(S[pid] || {}).reduce((t, s) => t + (s.eff || 0), 0);
+  const ids = Object.keys(sc.players).sort((a, b) => hasEff ? total(b) - total(a) || (sc.players[b].heal || 0) - (sc.players[a].heal || 0)
+                                                            : (sc.players[b].heal || 0) - (sc.players[a].heal || 0));
   const icon = (it, cls) => it.src || it.icon ? `<img class="${cls}" src="${esc(it.src || ICON + it.icon)}" alt="">` : "";
   const wh = id => `https://www.wowhead.com/classic/item=${encodeURIComponent(id)}`;
   let h = `<thead><tr class="cols"><th class="name">Name</th><th style="text-align:left">Trinket</th><th>Uses</th><th>Pre-pull</th>` +
-    `<th style="text-align:left">Value</th></tr></thead><tbody>`;
+    `<th style="text-align:left">Value</th>` +
+    (hasEff ? `<th title="What the trinket gave, all as healing">Effective</th><th title="Effective value of all their trinkets">Total</th>` : "") +
+    `</tr></thead><tbody>`;
+  // How an effective value was made up, for its hover text.
+  const effTip = (pid, it, s) => {
+    const r = R[pid] || {}, parts = [];
+    const heal = (s.heal || 0) + (s.eqHeal || 0), mana = (s.mana || 0) + (s.eqMana || 0);
+    if (heal) parts.push(`${heal.toLocaleString()} healing`);
+    if (mana) parts.push(`${mana.toLocaleString()} mana = ${s.manaCasts} casts of ${r.spell}${r.rank ? ` (rank ${r.rank})` : ""} ` +
+      `at ${r.cost} mana, ${(r.per || 0).toLocaleString()} healing each`);
+    if (s.extra) parts.push(`${s.extra} extra casts at ${(r.perHard || 0).toLocaleString()} healing each (their average hard cast)`);
+    return parts.join(" + ") || "no healing value";
+  };
   ids.forEach(pid => {
     const a = (D.actors || {})[pid];
     const badge = a && a.src ? `<img class="spec" src="${esc(a.src)}" alt="" onerror="this.outerHTML='<span class=dot></span>'">` : `<span class="dot"></span>`;
     const mine = (TR.players[pid] || []).map(String);
-    const active = mine.filter(i => TR.items[i] && TR.items[i].kind !== "passive");
+    const active = mine.filter(i => TR.items[i] && TR.items[i].kind !== "passive")
+      .sort((a, b) => ["equip", "regen"].includes(TR.items[a].kind) - ["equip", "regen"].includes(TR.items[b].kind));
     const passive = mine.filter(i => TR.items[i] && TR.items[i].kind === "passive");
     const pas = passive.map(i => `<a class="tr-pas" href="${wh(i)}" target="_blank" rel="noopener" title="${esc(TR.items[i].name + ": " + TR.items[i].effect)}">` +
       `${icon(TR.items[i], "tr-ic")}${esc(TR.items[i].name)}</a>`).join("");
     const name = `<td class="name" rowspan="${Math.max(1, active.length)}">${badge}${esc(D.names[pid] || pid)}</td>`;
     if (!active.length) {
-      h += `<tr>${name}<td class="tr-cell">${pas}</td><td></td><td></td><td></td></tr>`;
+      h += `<tr>${name}<td class="tr-cell">${pas}</td><td></td><td></td><td></td>${hasEff ? `<td></td><td class="zero">0</td>` : ""}</tr>`;
       return;
     }
+    const tot = `<td class="tr-tot" rowspan="${active.length}"><b>${big(total(pid))}</b></td>`;
     active.forEach((i, k) => {
       const it = TR.items[i], s = (S[pid] || {})[i] || {};
       const used = (s.uses || 0) + (s.pre || 0);
+      const always = it.kind === "equip" || it.kind === "regen";
+      const pulls = `worn in ${s.pulls || 0} pull${s.pulls === 1 ? "" : "s"}`;
       let val;
-      if (!used) val = `<span class="behind">never used</span>`;
+      if (always && !s.pulls) val = `<span class="zero">not worn in these pulls</span>`;
+      else if (it.kind === "equip") {
+        const eh = s.eqHeal ?? s.heal ?? 0, em = s.eqMana ?? s.mana ?? 0, eb = s.eqBuffed ?? s.buffed ?? 0;
+        val = (eh || !em ? `<b>+${big(eh)}</b> healing` : "") + (em ? `${eh ? " + " : ""}<b>${em.toLocaleString()}</b> mana` : "") +
+          `<span class="tr-sub">${pulls}; ${eb.toLocaleString()} heals got the +healing${em ? ", mana per 5 sec over the pulls' length" : ""}</span>`;
+      }
+      else if (it.kind === "regen") val = `<b>${(s.mana || 0).toLocaleString()}</b> mana` +
+        `<span class="tr-sub">${pulls}; ${s.procs} proc${s.procs === 1 ? "" : "s"}, ${((s.regenMs || 0) / 1000).toFixed(0)}s of regeneration while casting</span>`;
+      else if (!used) val = `<span class="behind">never used</span>`;
       else if (it.kind === "charges") val = `<b>+${big(s.heal || 0)}</b> healing<span class="tr-sub">${s.charges} of ${s.chargesMax} charges used</span>`;
       else if (it.kind === "power") val = `<b>+${big(s.heal || 0)}</b> healing<span class="tr-sub">${s.buffed} heals buffed</span>`;
       else if (it.kind === "stacks") val = `<b>+${big(s.heal || 0)}</b> healing<span class="tr-sub">${s.buffed} spells cast with stacks up</span>`;
       else if (it.kind === "speed") val = `<b>${(s.savedMs / 1000).toFixed(1)}s</b> of casting saved ≈ <b>${s.extra}</b> extra casts` +
-        `<span class="tr-sub">${s.casts} Greater Heal${s.casts === 1 ? "" : "s"} cast in the buff; the 5% mana saving isn't counted (the log has no mana costs)</span>`;
+        (s.mana ? ` + <b>${s.mana.toLocaleString()}</b> mana` : "") +
+        `<span class="tr-sub">${s.casts} Greater Heal${s.casts === 1 ? "" : "s"} cast in the buff; ` +
+        (s.eff === undefined ? `the 5% mana saving isn't counted` : `mana: 5% of the base cost of each heal cast in the buff`) + `</span>`;
       else if (it.kind === "mana") val = `<b>${(s.mana || 0).toLocaleString()}</b> mana saved<span class="tr-sub">${s.casts} spells cast in the buff, 100 mana off each</span>`;
       else if (it.kind === "haste") val = `<b>${(s.savedMs / 1000).toFixed(1)}s</b> of casting saved ≈ <b>${s.extra}</b> extra casts` +
         `<span class="tr-sub">${s.casts} hard casts in the buff; a 1.5 sec cast can't go below the global cooldown, so only longer casts gain</span>`;
@@ -1741,10 +1782,16 @@ function renderTrinkets() {
       else if (it.kind === "heal") val = `<b>+${big(s.heal || 0)}</b> healing<span class="tr-sub">${s.buffed} heal${s.buffed === 1 ? "" : "s"}${s.over ? `, ${big(s.over)} overhealing` : ""}</span>`;
       else if (it.kind === "none") val = `<span class="zero">no healing value</span>`;
       else val = `<span class="zero">effect not known</span>`;
+      if (!always && s.pulls && (s.eqHeal || s.eqMana))  // a use trinket's passive part
+        val += `<span class="tr-sub">passive part, ${pulls}: ` +
+          [s.eqHeal ? `+${big(s.eqHeal)} healing` : "", s.eqMana ? `${s.eqMana.toLocaleString()} mana` : ""].filter(Boolean).join(", ") + `</span>`;
+      const eff = !hasEff ? "" : !s.eff ? `<td class="zero">0</td>` :
+        `<td class="tr-eff" title="${esc(effTip(pid, it, s))}">+${big(s.eff)}</td>`;
       h += `<tr>${k === 0 ? name : ""}<td class="tr-cell"><a class="tr-it" href="${wh(i)}" target="_blank" rel="noopener" title="${esc(it.effect)}">` +
         `${icon(it, "tr-ic")}<span>${esc(it.name)}<span class="tr-sub">${esc(it.effect)}</span></span></a>${k === 0 ? pas : ""}</td>` +
-        `<td class="${s.uses ? "" : "zero"}">${s.uses || 0}</td><td class="${s.pre ? "" : "zero"}">${s.pre || 0}</td>` +
-        `<td class="tr-val">${val}</td></tr>`;
+        (always ? `<td class="zero" title="Passive: no uses">passive</td><td></td>` :
+        `<td class="${s.uses ? "" : "zero"}">${s.uses || 0}</td><td class="${s.pre ? "" : "zero"}">${s.pre || 0}</td>`) +
+        `<td class="tr-val">${val}</td>${eff}${hasEff && k === 0 ? tot : ""}</tr>`;
     });
   });
   $("trinkets").innerHTML = h + "</tbody>";
