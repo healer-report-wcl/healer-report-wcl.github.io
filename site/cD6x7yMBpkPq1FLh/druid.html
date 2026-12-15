@@ -81,6 +81,7 @@
   .ow-grace input { width: 200px; accent-color: var(--accent); }
   .ow-grace b { min-width: 3.2em; font-variant-numeric: tabular-nums; }
   .ow-note { color: var(--muted); font-size: 13px; }
+  #clutch-tools { margin: 2px 0 6px; }  #clutch-tools[hidden] { display: none; }
   .ow-tools select { margin-left: auto; background: #000; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font: inherit; }
   .ow-title { color: var(--muted); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; }
   .ow-hist svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -479,6 +480,12 @@
 
   <div class="section renew-head" data-need="clutch">Clutch Moments</div>
   <p class="hint" id="clutch-hint"></p>
+  <div class="ow-tools" id="clutch-tools" hidden>
+    <label class="ow-grace">In danger under
+      <input type="range" id="clutch-low" min="0" max="7" step="1" value="0" aria-describedby="clutch-drops">
+      <b id="clutch-low-v"></b></label>
+    <span class="ow-note">health: slide right for closer calls</span>
+  </div>
   <p class="hint" id="clutch-drops"></p>
   <div class="scopes" id="cscopes"></div>
   <div class="scroll"><table id="clutch"></table></div>
@@ -1981,9 +1988,29 @@ function renderShields() {
 renderShields();
 
 let clutchWho = "";  // Play by Play healer filter ("" = everyone)
+let clutchLow = null;  // health level picked on the slider
 function renderClutch() {
   if (!$("clutch")) return;  // section left off this page
-  const K =D.clutch || {moments: [], drops: [], points: {heal: 1, special: 1}, rules: {low: 50}, fightNames: {}};
+  const K0 = D.clutch || {moments: [], drops: [], points: {heal: 1, special: 1}, rules: {low: 50}, fightNames: {}};
+  // Pages built with levels: the slider picks one, and each moment's details at that level are used.
+  // Older pages have one fixed level and no slider.
+  const LEVELS = K0.levels ? (K0.rules.levels || Object.keys(K0.levels).map(Number).sort((a, b) => b - a)) : null;
+  let K = K0;
+  if (LEVELS) {
+    if (clutchLow == null || !LEVELS.includes(clutchLow)) clutchLow = K0.rules.low;
+    const slider = $("clutch-low");
+    $("clutch-tools").hidden = false;
+    slider.max = LEVELS.length - 1;
+    slider.value = LEVELS.indexOf(clutchLow);
+    $("clutch-low-v").textContent = clutchLow + "%";
+    slider.oninput = () => { clutchLow = LEVELS[+slider.value]; renderClutch(); };
+    const at = String(clutchLow);
+    K = {...K0, rules: {...K0.rules, low: clutchLow}, drops: K0.levels[at] || [],
+         moments: K0.moments.filter(m => m.lv && m.lv[at]).map(m => {
+           const [dropId, react, first, pred, drop, hp] = m.lv[at];
+           return {...m, dropId, react, first, pred, drop, hp};
+         })};
+  }
   // Three kinds: clutch heals (any heal started while they're under the line),
   // predictive heals (m.pred) and special answers such as a shield or BoP.
   const HEALS = (K.rules.hard || []).concat(K.rules.instant || []);

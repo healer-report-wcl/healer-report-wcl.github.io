@@ -1175,14 +1175,17 @@ def collect_cross(host, code, key, fights, priests, comp):
     return out
 
 
-CLUTCH_PCT = 50   # a player under this much health is in danger; raise or lower it here
+CLUTCH_LEVELS = (40, 35, 30, 25, 20, 15, 10, 5)  # the page's slider: a player under this much health is in danger
+CLUTCH_PCT = CLUTCH_LEVELS[0]  # the slider's starting level
 CLUTCH_POINTS = {"heal": 1, "special": 1}  # any clutch or predictive heal; a special answer (shield, BoP)
 
 
 def collect_clutch(host, code, key, fights, priests, comp, enemies=None):
     """Clutch moments: a priest answering a player in danger.
 
-    A player is in danger from the first health reading under CLUTCH_PCT until
+    Worked out at each of CLUTCH_LEVELS (the page has a slider to pick one): a moment
+    keeps, per level it counts at, [drop, reaction, first answer, predictive, drop start, health].
+    A player is in danger from the first health reading under the level until
     a reading back at or above it (or death). Health comes from
     player_health(): every logged reading for that player, from damage they
     took, heals they got and gave, and their own casts.
@@ -1195,7 +1198,7 @@ def collect_clutch(host, code, key, fights, priests, comp, enemies=None):
     A predictive heal ("pred") is a hard cast started before the drop that
     lands while they're in danger: the healer saw it coming. Its react is
     negative (how long before the drop the cast started).
-    Reaction time: from the reading that put them under CLUTCH_PCT to the
+    Reaction time: from the reading that put them under the level to the
     healer starting the cast. A healer's first answer to a drop is their
     reaction; later casts on the same drop are follow-ups, shown but not used
     for reaction averages. Predictive heals don't count toward reaction
@@ -1225,31 +1228,38 @@ def collect_clutch(host, code, key, fights, priests, comp, enemies=None):
             return None
         return hps[j]
 
-    # Drops: each stretch a player spent under CLUTCH_PCT, per pull.
-    drops = []  # [target, fight id, start ts, end ts or None, lowest]
-    for t, (times, hps) in health.items():
-        for s, e, fid in windows:
-            lo, hi = bisect.bisect_left(times, s), bisect.bisect_right(times, e)
-            cur = None
-            for ts, hp in zip(times[lo:hi], hps[lo:hi]):
-                if cur is None and 0 < hp < CLUTCH_PCT:
-                    cur = [t, fid, ts, None, hp]
-                elif cur is not None:
-                    if hp <= 0 or hp >= CLUTCH_PCT:
-                        cur[3] = ts
-                        drops.append(cur)
-                        cur = None
-                    else:
-                        cur[4] = min(cur[4], hp)
-            if cur is not None:
-                cur[3] = e
-                drops.append(cur)
-    by_target = {}
-    for i, d in enumerate(drops):
-        by_target.setdefault(d[0], []).append(i)
+    # Drops at each level: each stretch a player spent under it, per pull.
+    def find_drops(pct):
+        out = []  # [target, fight id, start ts, end ts or None, lowest]
+        for t, (times, hps) in health.items():
+            for s, e, fid in windows:
+                lo, hi = bisect.bisect_left(times, s), bisect.bisect_right(times, e)
+                cur = None
+                for ts, hp in zip(times[lo:hi], hps[lo:hi]):
+                    if cur is None and 0 < hp < pct:
+                        cur = [t, fid, ts, None, hp]
+                    elif cur is not None:
+                        if hp <= 0 or hp >= pct:
+                            cur[3] = ts
+                            out.append(cur)
+                            cur = None
+                        else:
+                            cur[4] = min(cur[4], hp)
+                if cur is not None:
+                    cur[3] = e
+                    out.append(cur)
+        return out
 
-    def drop_at(t, ts):
-        for i in by_target.get(t, []):
+    level_drops = {pct: find_drops(pct) for pct in CLUTCH_LEVELS}
+    level_index = {}
+    for pct, drops in level_drops.items():
+        idx = level_index[pct] = {}
+        for i, d in enumerate(drops):
+            idx.setdefault(d[0], []).append(i)
+
+    def drop_at(pct, t, ts):
+        drops = level_drops[pct]
+        for i in level_index[pct].get(t, []):
             if drops[i][2] <= ts < drops[i][3] or (drops[i][2] <= ts and drops[i][3] == ts):
                 return i
         return None
@@ -1298,28 +1308,33 @@ def collect_clutch(host, code, key, fights, priests, comp, enemies=None):
             continue
         # Health just before the cast: an instant (Lay on Hands, Holy Shock) heals in
         # the same millisecond, so a reading at the cast itself is already healed.
-        hp = hp_at(t, begin - 1, fw[0])
-        pred = False
-        if hp is not None and 0 < hp < CLUTCH_PCT:
-            di = drop_at(t, begin - 1)  # started while they were in danger: a reaction
-        elif hard:
-            # Predictive: started while they were fine (or untouched this pull),
-            # and it landed while they were under CLUTCH_PCT: the drop came after
-            # the cast started. Health at landing is the last reading before it.
-            hp = hp_at(t, ts - 1, fw[0])
-            if hp is None or not 0 < hp < CLUTCH_PCT:
+        hp_begin, hp_land = hp_at(t, begin - 1, fw[0]), hp_at(t, ts - 1, fw[0])
+        levels = {}  # level -> [drop index, reaction, first answer, predictive, drop start (pull time), health]
+        for pct in CLUTCH_LEVELS:
+            drops = level_drops[pct]
+            if hp_begin is not None and 0 < hp_begin < pct:
+                di, pred, hp = drop_at(pct, t, begin - 1), False, hp_begin  # started in danger: a reaction
+            elif hard:
+                # Predictive: started while they were fine (or untouched this pull), and it
+                # landed while they were under the level: the drop came after the cast started.
+                # Health at landing is the last reading before it.
+                if hp_land is None or not 0 < hp_land < pct:
+                    continue
+                di = drop_at(pct, t, ts - 1)
+                if di is None or drops[di][2] < begin:
+                    continue
+                pred, hp = True, hp_land
+            else:
                 continue
-            di = drop_at(t, ts - 1)
-            if di is None or drops[di][2] < begin:
+            if di is None:
                 continue
-            pred = True
-        else:
+            first_answer = (pct, di, src) not in answered
+            answered.add((pct, di, src))
+            levels[pct] = [di, begin - drops[di][2], first_answer, pred, drops[di][2] - fw[0], round(hp)]
+        if not levels:
             continue
-        if di is None:
-            continue
-        d = drops[di]
-        first_answer = (di, src) not in answered
-        answered.add((di, src))
+        top = max(levels)  # the highest level: its drop starts first, so the events shown cover every level
+        d = level_drops[top][levels[top][0]]
         # What the cast did: the matching heal (or shield absorbs) and the health right after it.
         landed = [e for e in tl.get(t, []) if e["src"] == src and e["ab"] == spell and ts <= e["ts"] <= ts + 300
                   and e["k"] == "heal"]
@@ -1332,9 +1347,9 @@ def collect_clutch(host, code, key, fights, priests, comp, enemies=None):
         j = bisect.bisect_right(times, ts + 300)
         after = hps[j - 1] if j and times[j - 1] >= ts else (hps[j] if j < len(hps) else None)
         moments.append({"type": CLUTCH_SPECIAL[spell][0] if spell in CLUTCH_SPECIAL else "heal", "fight": fw[2], "ts": ts,
-                        "rel": ts - fw[0], "begin": begin - fw[0], "drop": d[2] - fw[0], "react": begin - d[2],
-                        "first": first_answer, "dropId": di, "pred": pred,
-                        "priest": str(src), "target": str(t), "spell": spell, "hp": round(hp),
+                        "rel": ts - fw[0], "begin": begin - fw[0],
+                        "lv": {str(p): v for p, v in levels.items()},
+                        "priest": str(src), "target": str(t), "spell": spell,
                         "amount": amount, "over": over, "after": None if after is None else round(after),
                         "seq": seq(t, max(d[2] - 2000, begin - 10000), ts + 3000, begin, fw[0])})
     moments.sort(key=lambda m: m["ts"])
@@ -1347,8 +1362,9 @@ def collect_clutch(host, code, key, fights, priests, comp, enemies=None):
         summary += "; the lowest anyone's health was logged at was %d%% (%s)" % (lowest[0], roster[lowest[1]]["name"])
     fstart = {i: s for s, e, i in windows}
     return {"moments": moments, "summary": summary + ".", "points": CLUTCH_POINTS,
-            "drops": [[str(d[0]), d[1], d[2] - fstart[d[1]], d[3] - fstart[d[1]], round(d[4])] for d in drops],
-            "rules": {"low": CLUTCH_PCT, "hard": list(CLUTCH_HARD), "instant": list(CLUTCH_INSTANT),
+            "levels": {str(p): [[str(d[0]), d[1], d[2] - fstart[d[1]], d[3] - fstart[d[1]], round(d[4])] for d in drops]
+                       for p, drops in level_drops.items()},
+            "rules": {"low": CLUTCH_PCT, "levels": list(CLUTCH_LEVELS), "hard": list(CLUTCH_HARD), "instant": list(CLUTCH_INSTANT),
                       "special": [{"spell": s, "key": k, "label": lab, "one": one}
                                   for s, (k, lab, one) in CLUTCH_SPECIAL.items()]}, "fightNames": {str(f["id"]): f.get("name", "?") for f in fights}}
 
