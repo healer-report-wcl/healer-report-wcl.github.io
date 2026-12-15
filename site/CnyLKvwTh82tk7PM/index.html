@@ -81,7 +81,7 @@
   .ow-grace input { width: 200px; accent-color: var(--accent); }
   .ow-grace b { min-width: 3.2em; font-variant-numeric: tabular-nums; }
   .ow-note { color: var(--muted); font-size: 13px; }
-  #clutch-tools { margin: 2px 0 6px; }  #clutch-tools[hidden] { display: none; }
+  #clutch-tools { margin: 2px 0 6px; }  #clutch-tools[hidden], #ccls[hidden] { display: none; }
   .ow-tools select { margin-left: auto; background: #000; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font: inherit; }
   .ow-title { color: var(--muted); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; }
   .ow-hist svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -218,6 +218,7 @@
   .badge.special { background: #10233d; color: #8ec5ff; box-shadow: inset 0 0 0 1px #8ec5ff55; }
   .moment .who { font-size: 15px; }
   .moment .who .cn { color: var(--cc); font-weight: 600; }
+  #clutch td.name .cn, #cwho [class^="c-"] { color: var(--cc); }
   .moment .who .sp { color: var(--muted); font-size: 13px; margin-left: 6px; }
   .moment .nums { color: var(--muted); font-size: 13px; text-align: right; white-space: nowrap; }
   .moment .nums b { color: var(--text); }
@@ -494,6 +495,7 @@
   </div>
   <p class="hint" id="clutch-drops"></p>
   <div class="scopes" id="cscopes"></div>
+  <div class="scopes" id="ccls" hidden></div>
   <div class="scroll"><table id="clutch"></table></div>
   <div class="section sub-head">Play by Play</div>
   <div class="scopes" id="cwho"></div>
@@ -1994,6 +1996,7 @@ function renderShields() {
 renderShields();
 
 let clutchWho = "";  // Play by Play healer filter ("" = everyone)
+let clutchCls = "";  // class filter for the whole section ("" = every healer)
 let clutchLow = null;  // health level picked on the slider
 function renderClutch() {
   if (!$("clutch")) return;  // section left off this page
@@ -2019,28 +2022,52 @@ function renderClutch() {
   }
   // Three kinds: clutch heals (any heal started while they're under the line),
   // predictive heals (m.pred) and special answers such as a shield or BoP.
-  const HEALS = (K.rules.hard || []).concat(K.rules.instant || []);
-  const SPECIAL = K.rules.special || [];
-  const specialOf = Object.fromEntries(SPECIAL.map(s => [s.key, s]));
+  // Healers: every class's on pages built with the shared section; this page's class on older pages.
+  const HL = K0.healers || Object.fromEntries(Object.keys(D.names).map(id => [id, {name: D.names[id], cls: D.cls.name,
+    src: ((D.actors || {})[id] || {}).src, icon: ((D.actors || {})[id] || {}).icon, fights: null}]));
+  const hname = id => (HL[id] || {}).name || D.names[id] || id;
+  const clutchName = id => {  // like nameCell, for a healer of any class
+    const h = HL[id] || {};
+    const badge = h.src ? `<img class="spec" src="${esc(h.src)}" alt="" title="${esc((h.icon || "").replace("-", " · "))}" onerror="this.outerHTML='<span class=dot></span>'">`
+                        : `<span class="dot"></span>`;
+    return `<td class="name">${badge}<span class="c-${esc(h.cls || "")} cn">${esc(hname(id))}</span></td>`;
+  };
+  const hcls = m => m.cls || (HL[m.priest] || {}).cls || D.cls.name;
+  const plural = c => c === "Priest" ? "Priests" : c === "Paladin" ? "Paladins" : c === "Druid" ? "Druids" : c + "s";
+  const CLASSES = [...new Set(Object.values(HL).map(h => h.cls))].sort();
+  if (clutchCls && !CLASSES.includes(clutchCls)) clutchCls = "";
+  const BY = K.rules.byClass && clutchCls ? K.rules.byClass[clutchCls] : null;
+  const HEALS = [...new Set(BY ? BY.hard.concat(BY.instant) : (K.rules.hard || []).concat(K.rules.instant || []))];
+  const SPECIAL = BY ? BY.special : (K.rules.special || []);
+  const specialOf = Object.fromEntries((K.rules.special || []).map(s => [s.key, s]));
   const pts = m => m.type === "heal" ? (K.points.heal ?? 1) : (K.points.special ?? 1);
   const list = a => a.length < 2 ? (a[0] || "") : a.slice(0, -1).join(", ") + " or " + a[a.length - 1];
   const sc = D.scopes[scopeIx], inScope = new Set((sc.fights || []).map(String));
-  const ms = K.moments.filter(m => inScope.has(String(m.fight)));
+  const ms = K.moments.filter(m => inScope.has(String(m.fight)) && (!clutchCls || hcls(m) === clutchCls));
+  const onlyCls = clutchCls || (K0.healers ? "" : D.cls.name);  // older pages: one class only
+  const WHO = onlyCls ? plural(onlyCls).toLowerCase() : "healers", ONE = onlyCls ? onlyCls.toLowerCase() : "healer";
+  // Class filter: every healer, or one class.
+  $("ccls").hidden = CLASSES.length < 2;
+  $("ccls").innerHTML = [""].concat(CLASSES).map(c => `<button data-c="${esc(c)}" class="${clutchCls === c ? "on" : ""}">` +
+    `${c ? esc(plural(c)) : "All healers"}</button>`).join("");
+  $("ccls").querySelectorAll("button").forEach(b => b.onclick = () => { clutchCls = b.dataset.c; clutchWho = ""; renderClutch(); });
   const LOW = K.rules.low;
   const secs = v => v == null ? "—" : (v / 1000).toFixed(1) + "s";
   // Reaction colour: under 1s quick, under 2s fine, slower than that slow.
   const rcls = v => v == null ? "" : v < 1000 ? "fast" : v < 2000 ? "ok" : "slow";
   $("clutch-hint").innerHTML =
     `A player is <b>in danger</b> from the moment their logged health falls under ${LOW}% until it's back at ${LOW}% or more. ` +
-    `A <b>clutch heal</b> is any heal (${esc(list(HEALS))}) a priest starts on them while they're in danger and lands. ` +
+    `A <b>clutch heal</b> is any heal (${esc(list(HEALS))}) a ${ONE} starts on them while they're in danger and lands. ` +
     (SPECIAL.length ? `${SPECIAL.map(s => `<b>${esc(s.one)}</b> is ${esc(s.spell)} cast on them while they're in danger`).join("; ")}. ` : "") +
     `Each counts ${K.points.heal ?? 1} point. ` +
-    `<b>Reaction</b> is the time from the player falling under ${LOW}% to the priest starting the cast ` +
+    `<b>Reaction</b> is the time from the player falling under ${LOW}% to the ${ONE} starting the cast ` +
     `(<span class="react fast">under 1s</span> <span class="react ok">1–2s</span> <span class="react slow">over 2s</span>); ` +
-    `a priest's later casts on the same drop are follow-ups and don't count toward reaction times. ` +
+    `a ${ONE}'s later casts on the same drop are follow-ups and don't count toward reaction times. ` +
     `A <b>predictive heal</b> is a cast-time heal started <i>before</i> the player fell under ${LOW}% that landed while they were under it: ` +
-    `the priest saw the damage coming. It counts ${K.points.heal ?? 1} point too; <b>Head start</b> is how long before the drop the cast started. ` +
-    `Health comes from every event that logs it: damage taken, heals received and given, and the player's own casts. Click a moment for the events around it.`;
+    `the ${ONE} saw the damage coming. It counts ${K.points.heal ?? 1} point too; <b>Head start</b> is how long before the drop the cast started. ` +
+    `Health comes from every event that logs it: damage taken, heals received and given, and the player's own casts. ` +
+    (K0.healers ? `This section is the same on every class's page: it has every healer, and the buttons below pick a class, then a healer. ` : "") +
+    `Click a moment for the events around it.`;
 
   const drops = (K.drops || []).filter(d => inScope.has(String(d[1])));
   const answeredIds = new Set(ms.map(m => m.dropId));
@@ -2048,10 +2075,12 @@ function renderClutch() {
   const lowest = drops.reduce((a, d) => Math.min(a, d[4]), 101);
   $("clutch-drops").innerHTML = drops.length
     ? `In this view players fell under ${LOW}% <b>${drops.length}</b> time${drops.length === 1 ? "" : "s"} (lowest ${lowest}%). ` +
-      `Priests answered <b>${answered}</b> of those${SPECIAL.length ? ` with a heal or ${esc(list(SPECIAL.map(s => s.spell)))}` : ""}.`
+      `${WHO[0].toUpperCase() + WHO.slice(1)} answered <b>${answered}</b> of those${SPECIAL.length ? ` with a heal or ${esc(list(SPECIAL.map(s => s.spell)))}` : ""}.`
     : `In this view no one's logged health fell under ${LOW}%.`;
 
-  const ids = Object.keys(sc.players || {}).filter(id => D.names[id]);
+  // Rows: the healers (of the picked class) who were in this view's pulls, and anyone with a moment in it.
+  const ids = Object.keys(HL).filter(id => (!clutchCls || HL[id].cls === clutchCls) &&
+    (HL[id].fights ? HL[id].fights.some(f => inScope.has(String(f))) : (sc.players || {})[id]));
   ms.forEach(m => { if (!ids.includes(m.priest)) ids.push(m.priest); });
   const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null;
   const pct = v => v == null ? "—" : v + "%";
@@ -2064,7 +2093,7 @@ function renderClutch() {
       answers: mine.filter(m => m.first).length, react: avg(firsts), fastest: firsts.length ? Math.min(...firsts) : null,
       avgHp: avg(mine.map(m => m.hp)), avgAfter: avg(mine.filter(m => m.after != null).map(m => m.after)),
       score: mine.reduce((a, m) => a + pts(m), 0)};
-  }).sort((a, b) => b.score - a.score || D.names[a.id].localeCompare(D.names[b.id]));
+  }).sort((a, b) => b.score - a.score || hname(a.id).localeCompare(hname(b.id)));
   const allFirst = ms.filter(m => m.first && !m.pred).map(m => m.react), allLead = ms.filter(m => m.pred).map(m => -m.react);
   const cols = [
     {key: "heals", label: "Clutch heals", tip: `Heals (${list(HEALS)}) started on a player under ${LOW}% health that landed`},
@@ -2072,10 +2101,10 @@ function renderClutch() {
     {key: "lead", label: "Head start", tip: "Average time between the predictive cast starting and the player falling under " + LOW + "%",
      fmt: secs, total: () => secs(avg(allLead))},
     ...SPECIAL.map(s => ({key: "sp_" + s.key, label: s.label, tip: `${s.spell} cast on a player under ${LOW}% health`})),
-    {key: "answers", label: "Drops answered", tip: `Times this priest answered a player falling under ${LOW}%, reacting or predicting (follow-up casts on the same drop not counted)`},
-    {key: "react", label: "Avg reaction", tip: `Average time from a player falling under ${LOW}% to this priest starting their first cast on them`,
+    {key: "answers", label: "Drops answered", tip: `Times this ${ONE} answered a player falling under ${LOW}%, reacting or predicting (follow-up casts on the same drop not counted)`},
+    {key: "react", label: "Avg reaction", tip: `Average time from a player falling under ${LOW}% to this ${ONE} starting their first cast on them`,
      fmt: secs, cls: rcls, best: "min", total: () => secs(avg(allFirst))},
-    {key: "fastest", label: "Fastest", tip: "This priest's quickest reaction", fmt: secs, cls: rcls, best: "min",
+    {key: "fastest", label: "Fastest", tip: `This ${ONE}'s quickest reaction`, fmt: secs, cls: rcls, best: "min",
      total: () => secs(allFirst.length ? Math.min(...allFirst) : null)},
     {key: "avgHp", label: "Their health", tip: "Average health of the player when the cast started (for predictive heals: when it landed)", fmt: pct,
      total: () => pct(avg(ms.map(m => m.hp)))},
@@ -2086,7 +2115,7 @@ function renderClutch() {
   const bestOf = c => { const v = rows.map(r => r[c.key]).filter(x => x != null && x !== 0);
     return !v.length ? null : c.best === "min" ? Math.min(...v) : Math.max(...v); };
   let h = `<thead><tr class="cols"><th class="name">Name</th>` + cols.map(c => `<th title="${esc(c.tip)}">${c.label}</th>`).join("") +
-    `</tr></thead><tbody>` + rows.map(r => `<tr>${nameCell(r.id)}` + cols.map(c => {
+    `</tr></thead><tbody>` + rows.map(r => `<tr>${clutchName(r.id)}` + cols.map(c => {
       const v = r[c.key], txt = c.fmt ? c.fmt(v) : v, b = c.best && bestOf(c);
       const cl = v == null || v === 0 ? "zero" : [c.best && v === b && rows.length > 1 ? "best" : "", c.cls ? "react " + c.cls(v) : ""].join(" ");
       return `<td class="${cl}">${c.cls && v != null ? `<span class="react ${c.cls(v)}">${txt}</span>` : txt}</td>`;
@@ -2101,17 +2130,17 @@ function renderClutch() {
     return;
   }
   const R = D.comp ? D.comp.roster : {};
-  // Healer filter for the Play by Play list: "All" or one priest, with their moment counts.
+  // Healer filter for the Play by Play list: "All" (of the picked class) or one healer, with their moment counts.
   const counts = {};
   ms.forEach(m => counts[m.priest] = (counts[m.priest] || 0) + 1);
   if (clutchWho && !counts[clutchWho]) clutchWho = "";
-  const whoIds = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || (D.names[a] || "").localeCompare(D.names[b] || ""));
-  $("cwho").innerHTML = `<button data-w="" class="${clutchWho ? "" : "on"}">All priests <span class="gsub">${ms.length}</span></button>` +
-    whoIds.map(id => `<button data-w="${esc(id)}" class="${clutchWho === id ? "on" : ""}">${esc(D.names[id] || id)} <span class="gsub">${counts[id]}</span></button>`).join("");
+  const whoIds = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || hname(a).localeCompare(hname(b)));
+  $("cwho").innerHTML = `<button data-w="" class="${clutchWho ? "" : "on"}">All ${esc(WHO)} <span class="gsub">${ms.length}</span></button>` +
+    whoIds.map(id => `<button data-w="${esc(id)}" class="${clutchWho === id ? "on" : ""}"><span class="c-${esc((HL[id] || {}).cls || "")}">${esc(hname(id))}</span> <span class="gsub">${counts[id]}</span></button>`).join("");
   $("cwho").querySelectorAll("button").forEach(b => b.onclick = () => { clutchWho = b.dataset.w; renderClutch(); });
   const shownMs = clutchWho ? ms.filter(m => String(m.priest) === clutchWho) : ms;
   const clock = ms_ => { const s = Math.max(0, Math.round(ms_ / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-  const cname = id => R[id] ? `<span class="c-${esc(R[id].class)} cn">${esc(R[id].name)}</span>` : esc(D.names[id] || id);
+  const cname = id => R[id] ? `<span class="c-${esc(R[id].class)} cn">${esc(R[id].name)}</span>` : esc(hname(id));
   const hpCell = hp => hp == null ? `<span style="color:var(--muted)">—</span>` :
     `<span class="hpbar"><i style="width:${hp}%;background:${hp < 30 ? "var(--red)" : hp < 60 ? "var(--orange)" : "#7ee2a8"}"></i></span>${hp}%`;
   const kindTxt = {dmg: "Damage", heal: "Heal", abs: "Absorb", cast: "Cast starts", done: "Cast lands", drop: `Falls under ${LOW}%`};
@@ -2120,7 +2149,7 @@ function renderClutch() {
       (m.type === "heal" ? ` · healed <b>${m.amount.toLocaleString()}</b>${m.over ? ` (${m.over.toLocaleString()} over)` : ""}`
                          : (m.amount ? ` · absorbed <b>${m.amount.toLocaleString()}</b>` : "")) +
       (m.after != null ? ` · back up to <b>${m.after}%</b>` : "");
-    const pname = D.names[m.priest], tname = R[m.target] ? R[m.target].name : "", marks = [[m.begin, "cast", pname, m.spell, null, 0, null, false]];
+    const pname = hname(m.priest), tname = R[m.target] ? R[m.target].name : "", marks = [[m.begin, "cast", pname, m.spell, null, 0, null, false]];
     marks.push([m.rel, "done", pname, m.spell, null, 0, null, false]);
     marks.push([m.drop, "drop", tname, "", null, 0, null, false]);
     const evs = m.seq.concat(marks).sort((a, b) => a[0] - b[0] || (a[1] === "drop" ? 1 : b[1] === "drop" ? -1 : 0) ||

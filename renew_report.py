@@ -1346,7 +1346,8 @@ def collect_clutch(host, code, key, fights, priests, comp, enemies=None):
         times, hps = health.get(t, ((), ()))
         j = bisect.bisect_right(times, ts + 300)
         after = hps[j - 1] if j and times[j - 1] >= ts else (hps[j] if j < len(hps) else None)
-        moments.append({"type": CLUTCH_SPECIAL[spell][0] if spell in CLUTCH_SPECIAL else "heal", "fight": fw[2], "ts": ts,
+        moments.append({"type": CLUTCH_SPECIAL[spell][0] if spell in CLUTCH_SPECIAL else "heal", "cls": CLASS,
+                        "fight": fw[2], "ts": ts,
                         "rel": ts - fw[0], "begin": begin - fw[0],
                         "lv": {str(p): v for p, v in levels.items()},
                         "priest": str(src), "target": str(t), "spell": spell,
@@ -1367,6 +1368,26 @@ def collect_clutch(host, code, key, fights, priests, comp, enemies=None):
             "rules": {"low": CLUTCH_PCT, "levels": list(CLUTCH_LEVELS), "hard": list(CLUTCH_HARD), "instant": list(CLUTCH_INSTANT),
                       "special": [{"spell": s, "key": k, "label": lab, "one": one}
                                   for s, (k, lab, one) in CLUTCH_SPECIAL.items()]}, "fightNames": {str(f["id"]): f.get("name", "?") for f in fights}}
+
+
+def merge_clutch(parts):
+    """One Clutch Moments section from each class page's: every healer's moments, each tagged with
+    their class ("cls"), and "healers": {id: {name, cls, fights}}. Drops are the same on every page
+    (they come from players' health, not from the healers), so the first page's are kept."""
+    if not parts:
+        return None
+    first = next(iter(parts.values()))["data"]
+    out = {k: v for k, v in first.items() if k not in ("moments", "rules")}
+    out["moments"] = sorted((m for p in parts.values() for m in p["data"]["moments"]), key=lambda m: m["ts"])
+    out["healers"] = {pid: h for p in parts.values() for pid, h in p["healers"].items()}
+    rules = dict(first["rules"])
+    rules["byClass"] = {cls: {"hard": p["data"]["rules"]["hard"], "instant": p["data"]["rules"]["instant"],
+                              "special": p["data"]["rules"]["special"]} for cls, p in parts.items()}
+    rules["hard"] = [s for p in parts.values() for s in p["data"]["rules"]["hard"]]
+    rules["instant"] = [s for p in parts.values() for s in p["data"]["rules"]["instant"]]
+    rules["special"] = [s for p in parts.values() for s in p["data"]["rules"]["special"]]
+    out["rules"] = rules
+    return out
 
 
 TOP_TARGETS = 5
@@ -3076,6 +3097,18 @@ def main():
         print("\n==== %s page ====" % cls)
         use_profile(cls)
         build_page(host, code, key, url, fight_id, comp_path, use_comp, shared)
+    # Clutch Moments: every class's healers in one section, the same on every page.
+    clutch = merge_clutch(shared.get("clutch", {}))
+    pages = {cls: page_data(os.path.join(SITE, PAGE_FILE[cls])) for cls in PAGES}
+    for cls, D in pages.items():  # spec badges: each healer's own class page has them
+        for pid, h in (clutch or {}).get("healers", {}).items():
+            a = ((D or {}).get("actors") or {}).get(pid) if h["cls"] == cls else None
+            if a:
+                h["src"], h["icon"] = a.get("src", ""), a.get("icon", "")
+    for cls, D in pages.items():
+        if D is not None and clutch:
+            D["clutch"] = clutch
+            write_html(os.path.join(SITE, PAGE_FILE[cls]), D)
     with open(os.path.join(SITE, PAGE_FILE[PAGES[0]]), encoding="utf-8") as a, \
             open(os.path.join(SITE, "index.html"), "w", encoding="utf-8") as b:
         b.write(a.read())
@@ -3116,6 +3149,10 @@ def build_page(host, code, key, url, fight_id, comp_path, use_comp, shared):
     data["crossRules"] = {"hurt": HURT_PCT, "gap": NEGLECT_GAP}
     enemies = {e["id"]: e["name"] for e in meta.get("enemies", []) + meta.get("enemyPets", [])}
     data["clutch"] = collect_clutch(host, code, key, fights, priests, data["comp"], enemies)
+    # Clutch Moments is one section for every healer: main() merges the classes once all pages are built.
+    present = {a["id"]: [f["id"] for f in a.get("fights", [])] for a in meta.get("friendlies", [])}
+    shared.setdefault("clutch", {})[CLASS] = {"data": data["clutch"], "healers": {
+        str(pid): {"name": nm, "cls": CLASS, "fights": present.get(pid, [])} for pid, nm in priests.items()}}
     collect_top_targets(host, code, key, meta, fights, priests, data["comp"], data["scopes"], data["spells"])
     # Cancelled hard casts per view: "cancel" total, "hardStarted", and per spell [started, cancelled].
     for sc in data["scopes"]:
