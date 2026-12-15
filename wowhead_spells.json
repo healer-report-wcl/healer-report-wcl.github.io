@@ -1357,6 +1357,12 @@
   "secs": 8,
   "type": "Magic"
  },
+ "30095": {
+  "desc": "Inflicts Frost damage to enemies in a cone in front of the caster, reducing their movement speed for 8 sec.",
+  "effect": "Reduced movement speed.",
+  "secs": 8,
+  "type": "Magic"
+ },
  "30109": {
   "desc": "Inflicts 232 to 268 Nature damage to nearby enemies, and reduces their movement speed by 50% for 5 sec.",
   "effect": "Movement speed reduced by 50%.",
