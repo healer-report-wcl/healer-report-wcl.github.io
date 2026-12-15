@@ -301,7 +301,9 @@ HEAL_TREES = {"Priest": {0, 1}, "Paladin": {0}, "Druid": {2}}  # Disc / Holy; Ho
 
 
 def off_spec(host, code, key, start, end, players):
-    """Players whose most-spent talent tree is not a healing one (taken at most pulls).
+    """Players who were never in a healing spec: at no logged pull was their most-spent talent
+    tree a healing one. Someone who respecs for a boss (shadow for Razuvious, healing the rest)
+    stays in.
 
     combatantinfo lists points per tree in game order: druid Balance / Feral / Restoration,
     priest Discipline / Holy / Shadow, paladin Holy / Protection / Retribution. A player with
@@ -316,7 +318,7 @@ def off_spec(host, code, key, start, end, players):
             votes.setdefault(pid, {}).setdefault(top, 0)
             votes[pid][top] += 1
     heal = HEAL_TREES.get(CLASS, {0, 1, 2})
-    return sorted(pid for pid, v in votes.items() if max(v, key=v.get) not in heal)
+    return sorted(pid for pid, v in votes.items() if not set(v) & heal)
 
 
 def collect(host, code, fight_id, key):
@@ -349,8 +351,8 @@ def collect(host, code, fight_id, key):
             if pf.get("id") in wanted:
                 priests[p["id"]] = p["name"]
                 presence[pf["id"]].add(p["id"])
-    # Players of this class in another spec (feral druids, shadow priests, ret / prot paladins)
-    # are left out of the whole page.
+    # Players of this class never in a healing spec (feral druids, shadow priests, ret / prot
+    # paladins) are left out of the whole page.
     for pid in off_spec(host, code, key, fights[0]["start_time"], fights[-1]["end_time"], priests):
         print("  Left out (not a healing spec): %s" % priests.pop(pid))
         for ids in presence.values():
