@@ -294,6 +294,10 @@
   "secs": 8,
   "type": "Magic"
  },
+ "19428": {
+  "effect": "3200 Fire damage inflicted over 8 sec.",
+  "secs": 8
+ },
  "19448": {
   "desc": "Inflicts Nature damage to an enemy every 3 sec. for 30 sec.",
   "effect": "Nature damage inflicted every 3 sec.",
