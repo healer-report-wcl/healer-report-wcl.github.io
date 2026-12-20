@@ -546,6 +546,10 @@
   "secs": 6,
   "type": "Magic"
  },
+ "22667": {
+  "effect": "Charmed!",
+  "secs": 15
+ },
  "22678": {
   "desc": "Strikes fear in an enemy, causing it to flee in terror for 6 sec. Only 1 target can be feared at a time.",
   "effect": "Fleeing in fear.",
@@ -636,6 +640,10 @@
  },
  "23397": {
   "effect": "Forced into Berseker Stance.\nIncreases damage taken by 30%.",
+  "secs": 30
+ },
+ "23418": {
+  "effect": "Forced to periodically cast Blessing of Protection on Nefarian.",
   "secs": 30
  },
  "23461": {
@@ -1502,6 +1510,7 @@
   "type": "Magic"
  },
  "cost:10328": 465,
+ "cost:10329": 580,
  "cost:1042": 275,
  "cost:10915": 265,
  "cost:10917": 380,
