@@ -16,6 +16,12 @@
   "secs": 18,
   "type": "Magic"
  },
+ "10894": {
+  "desc": "A word of darkness that causes 852 Shadow damage over 18 sec.",
+  "effect": "142 Shadow damage every 3 seconds.",
+  "secs": 18,
+  "type": "Magic"
+ },
  "1090": {
   "desc": "Puts the enemy target to sleep for up to 30 sec. \u00a0Any damage caused will awaken the target. \u00a0Only one target can be asleep at a time.",
   "effect": "Asleep.",
@@ -1502,10 +1508,13 @@
  "cost:10929": 365,
  "cost:10961": 1030,
  "cost:10963": 455,
+ "cost:10964": 545,
+ "cost:15431": 400,
  "cost:19242": null,
  "cost:19243": null,
  "cost:19750": 35,
  "cost:19939": 50,
+ "cost:19940": 70,
  "cost:19941": 90,
  "cost:19943": 140,
  "cost:20473": 225,
@@ -1534,6 +1543,7 @@
  "cost:6778": 335,
  "cost:8903": 405,
  "cost:8910": 195,
+ "cost:8938": 205,
  "cost:8940": 350,
  "cost:8941": 420,
  "cost:9472": 155,
@@ -1541,6 +1551,7 @@
  "cost:9474": 215,
  "cost:9758": 495,
  "cost:9841": 335,
+ "cost:9856": 615,
  "cost:9858": 880,
  "cost:9888": 600,
  "cost:996": 560
