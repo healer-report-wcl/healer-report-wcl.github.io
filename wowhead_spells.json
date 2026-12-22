@@ -4,6 +4,16 @@
   "effect": "149 Frost damage every 1 second.",
   "secs": 8
  },
+ "10215": {
+  "desc": "Calls down a pillar of fire, burning all enemies within the area for 298 to 367 Fire damage and an additional 264 Fire damage over 8 sec.",
+  "effect": "66 Fire damage every 2.",
+  "secs": 8
+ },
+ "10216": {
+  "desc": "Calls down a pillar of fire, burning all enemies within the area for 381 to 466 Fire damage and an additional 340 Fire damage over 8 sec.",
+  "effect": "85 Fire damage every 2.",
+  "secs": 8
+ },
  "10308": {
   "desc": "Stuns the target for 6 sec.",
   "effect": "Stunned.",
@@ -34,6 +44,11 @@
  },
  "11196": {
   "effect": "Cannot be bandaged again."
+ },
+ "1120": {
+  "desc": "Drains the soul of the target, causing 55 Shadow damage over 15 sec. \u00a0If the target dies while being drained, and yields experience or honor, the caster gains a Soul Shard. \u00a0Soul Shards are required for other spells.",
+  "effect": "11 Shadow damage every 3 seconds.",
+  "secs": 15
  },
  "1121": {
   "effect": "Entangled",
@@ -150,6 +165,12 @@
  "13880": {
   "effect": "50 Fire damage inflicted every 3 sec.\nArmor reduced by 250.",
   "secs": 30
+ },
+ "14280": {
+  "desc": "Stings the target, draining 1108 mana over 8 sec. \u00a0Only one Sting per Hunter can be active on any one target.",
+  "effect": "Drains 277 mana every 2 seconds.",
+  "secs": 8,
+  "type": "Poison"
  },
  "14295": {
   "desc": "Continuously fires a volley of ammo at the target area, causing 80 Arcane damage to enemy targets within 8 yards every second for 6 sec."
@@ -1079,6 +1100,11 @@
   "effect": "Defense skill reduced by 100.",
   "secs": 6
  },
+ "27648": {
+  "effect": "Increases time between attacks by 20%.",
+  "secs": 12,
+  "type": "Magic"
+ },
  "27758": {
   "desc": "Inflicts normal damage plus 936 to 1064 to nearby enemies and stunning them for 5 sec.",
   "effect": "Stunned.",
@@ -1494,6 +1520,12 @@
   "effect": "Movement speed reduced by 70%.",
   "secs": 8
  },
+ "589": {
+  "desc": "A word of darkness that causes 30 Shadow damage over 18 sec.",
+  "effect": "5 Shadow damage every 3 seconds.",
+  "secs": 18,
+  "type": "Magic"
+ },
  "6016": {
   "desc": "Reduces an enemy's armor by 50% for 20 sec.",
   "effect": "Armor reduced by 50%.",
@@ -1556,6 +1588,7 @@
  "cost:10961": 1030,
  "cost:10963": 455,
  "cost:10964": 545,
+ "cost:15237": 185,
  "cost:15431": 400,
  "cost:19242": null,
  "cost:19243": null,
