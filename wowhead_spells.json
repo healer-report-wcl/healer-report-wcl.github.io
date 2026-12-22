@@ -654,6 +654,10 @@
   "effect": "Deals 875 to 1125 damage every 3 sec.\nArmor reduced by 4500.",
   "secs": 15
  },
+ "23314": {
+  "effect": "Deals 875 to 1125 damage every 3 sec.\nArmor reduced by 4500.",
+  "secs": 15
+ },
  "23331": {
   "desc": "Unleashes a wave of flame, inflicting Fire damage to nearby enemies and reducing their movement speed for 8 sec.",
   "effect": "Reduced movement speed.",
@@ -674,6 +678,10 @@
  },
  "23397": {
   "effect": "Forced into Berseker Stance.\nIncreases damage taken by 30%.",
+  "secs": 30
+ },
+ "23398": {
+  "effect": "Forced into cat form.",
   "secs": 30
  },
  "23418": {
