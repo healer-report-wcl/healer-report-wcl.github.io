@@ -133,6 +133,11 @@
   "effect": "Incapacitated.",
   "secs": 4
  },
+ "12579": {
+  "effect": "Frost spells have a 2% additional chance to critically hit.",
+  "secs": 15,
+  "type": "Magic"
+ },
  "12654": {
   "effect": "Deals fire damage every 2 sec.",
   "secs": 4,
@@ -976,6 +981,10 @@
  "25646": {
   "effect": "Healing reduced by 10%.",
   "secs": 30
+ },
+ "25656": {
+  "effect": "Chance to hit reduced by 75%.\nUnable to cast spells.",
+  "secs": 20
  },
  "25771": {
   "effect": "Cannot be made invulnerable by Divine Shield, Divine Protection or Blessing of Protection."
