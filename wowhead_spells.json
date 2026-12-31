@@ -493,6 +493,10 @@
   "effect": "3200 Fire damage inflicted to nearby allies after 8 sec.",
   "secs": 8
  },
+ "20512": {
+  "effect": "70 nature damage inflicted every 2 seconds",
+  "secs": 20
+ },
  "20564": {
   "effect": "4800 Fire damage inflicted over 8 sec.",
   "secs": 8
@@ -761,6 +765,12 @@
   "effect": "500 Nature damage inflicted every 1 sec.",
   "secs": 10
  },
+ "23895": {
+  "desc": "Heals an ally every 3 sec. for 15 sec.",
+  "effect": "Damage healed every 3 sec.",
+  "secs": 15,
+  "type": "Magic"
+ },
  "23918": {
   "desc": "Inflicts normal damage plus 1750 to 2250 on nearby enemies, preventing them from spellcasting for 10 sec.",
   "effect": "Cannot cast spells.",
@@ -801,6 +811,10 @@
   "secs": 10,
   "type": "Poison"
  },
+ "24020": {
+  "effect": "Stunned.",
+  "secs": 2
+ },
  "24048": {
   "desc": "Inflicts normal damage plus 50 to nearby enemies.",
   "effect": "Stunned.",
@@ -828,6 +842,17 @@
   "effect": "Nature damage inflicted every 2 sec.",
   "secs": 10,
   "type": "Poison"
+ },
+ "24109": {
+  "desc": "Increases the Physical damage dealt by an ally by 50 for 1 min.",
+  "effect": "Physical damage dealt is increased by 50.",
+  "type": "Magic"
+ },
+ "24185": {
+  "desc": "Increases an ally's attack speed by 75% for 30 sec.",
+  "effect": "Attack speed increased by 75%.",
+  "secs": 30,
+  "type": "Magic"
  },
  "24212": {
   "desc": "Utters a word of darkness, inflicting Shadow damage to an enemy every 3 sec. for 18 sec.",
@@ -972,6 +997,12 @@
   "effect": "Casting speed reduced by 75%.",
   "secs": 15,
   "type": "Curse"
+ },
+ "25304": {
+  "desc": "Launches a bolt of frost at the enemy, causing [515 * (1)] to [555 * (1)] \u00a0Frost damage and slowing movement speed by 40% for 9 sec.",
+  "effect": "Movement slowed by 40%.",
+  "secs": 9,
+  "type": "Magic"
  },
  "25309": {
   "desc": "Burns the enemy for [279 * (((1)))] Fire damage and then an additional 510 Fire damage over 15 sec.",
@@ -1560,6 +1591,12 @@
   "effect": "Being taunted.",
   "secs": 5
  },
+ "5115": {
+  "desc": "Increases the attack speed of nearby allies by 50% for 6 sec.",
+  "effect": "Attack speed increased by 50%.",
+  "secs": 6,
+  "type": "Magic"
+ },
  "5116": {
   "desc": "Dazes the target, slowing movement speed by 50% for 4 sec.",
   "effect": "Movement slowed by 50%.",
@@ -1621,6 +1658,10 @@
   "effect": "Cannot be Power Word: Shielded.",
   "secs": 15
  },
+ "6869": {
+  "effect": "Stunned.",
+  "secs": 2
+ },
  "704": {
   "desc": "Curses the target with recklessness, increasing melee attack power by 20 but reducing armor by 140 for 2 min. \u00a0Cursed enemies will not flee and will ignore Fear and Horror effects. \u00a0Only one Curse per Warlock can be active on any one target.",
   "effect": "Increases melee attack power by 20 and decreases armor by 140. \u00a0 Target will not flee and will ignore Fear and Horror effects.",
@@ -1644,6 +1685,11 @@
   "desc": "Decrease the armor of target by 50 for 1 min.",
   "effect": "Decreased armor.",
   "type": "Magic"
+ },
+ "96": {
+  "desc": "Increases the damage of your next melee swing by 100 and causes the target to bleed",
+  "effect": "Bleeding for 1248 damage every 2 seconds",
+  "secs": 10
  },
  "9835": {
   "desc": "Burns the enemy for 195 to 228 Arcane damage and then an additional 384 Arcane damage over 12 sec.",
@@ -1693,6 +1739,7 @@
  "cost:5187": 110,
  "cost:5188": 185,
  "cost:6064": 305,
+ "cost:6075": 105,
  "cost:6077": 170,
  "cost:6078": 205,
  "cost:6778": 335,
