@@ -153,6 +153,11 @@
   "secs": 50,
   "type": "Magic"
  },
+ "13021": {
+  "desc": "A wave of flame radiates outward from the caster, damaging all enemies caught within the blast for 462 to 544 Fire damage, and dazing them for 6 sec.",
+  "effect": "Dazed.",
+  "secs": 6
+ },
  "13445": {
   "desc": "Inflicts Physical damage to an enemy every 3 sec. for 15 sec.",
   "effect": "Physical damage inflicted every 3 sec.",
@@ -448,6 +453,11 @@
   "effect": "Increases melee attack power by 115.",
   "type": "Magic"
  },
+ "20184": {
+  "effect": "Cannot flee.",
+  "secs": 10,
+  "type": "Magic"
+ },
  "20229": {
   "desc": "Inflicts 694 to 806 Fire damage to nearby enemies and reduces their movement speed by 50% for 8 sec.",
   "effect": "Movement speed reduced by 50%.",
@@ -473,6 +483,11 @@
   "secs": 21,
   "type": "Magic"
  },
+ "20346": {
+  "effect": "Melee attacks made against you have a chance of causing the attacker to be healed for 61.",
+  "secs": 10,
+  "type": "Magic"
+ },
  "20475": {
   "desc": "Throws a bomb at an enemy. After 8 sec., the bomb explodes, inflicting 3200 Fire damage to the target and its nearby allies.",
   "effect": "3200 Fire damage inflicted to nearby allies after 8 sec.",
@@ -492,6 +507,12 @@
   "effect": "Stunned.",
   "secs": 3
  },
+ "20729": {
+  "desc": "Places a Blessing on the party member, transfering 55 damage taken per hit to the caster. \u00a0Lasts 30 sec. \u00a0Players may only have one Blessing on them per Paladin at any one time.",
+  "effect": "Transfers 55 damage taken per hit to the paladin.",
+  "secs": 30,
+  "type": "Magic"
+ },
  "20924": {
   "desc": "Consecrates the land beneath Paladin, doing 384 Holy damage over 8 sec to enemies who enter the area.",
   "effect": "48 damage every 1 second.",
@@ -502,6 +523,9 @@
   "effect": "Disoriented.",
   "secs": 10,
   "type": "Poison"
+ },
+ "21151": {
+  "desc": "Sends a shadowy bolt at the enemy causing 75 Shadow damage and lowering all stats by 25 for 30 sec."
  },
  "21992": {
   "desc": "Blasts your enemy with lightning, dealing 300 Nature damage and then jumping to additional nearby enemies. \u00a0Each jump reduces that victim's Nature resistance by 25. Affects 5 targets. Your primary target is also consumed by a cyclone, slowing its attack speed by 20% for 12 sec.",
@@ -582,6 +606,11 @@
   "secs": 6,
   "type": "Magic"
  },
+ "22561": {
+  "effect": "Stunned.",
+  "secs": 1,
+  "type": "Magic"
+ },
  "22666": {
   "desc": "Silences an enemy, preventing it from casting spells for 6 sec.",
   "effect": "Cannot cast spells.",
@@ -652,6 +681,10 @@
  },
  "23170": {
   "effect": "Periodically stuns for 4 sec."
+ },
+ "23189": {
+  "effect": "Increases the time between attacks by 400%.",
+  "secs": 15
  },
  "23310": {
   "effect": "Frozen in time!\nHealth reduced by 50%.",
@@ -1607,6 +1640,11 @@
   "secs": 25,
   "type": "Poison"
  },
+ "9176": {
+  "desc": "Decrease the armor of target by 50 for 1 min.",
+  "effect": "Decreased armor.",
+  "type": "Magic"
+ },
  "9835": {
   "desc": "Burns the enemy for 195 to 228 Arcane damage and then an additional 384 Arcane damage over 12 sec.",
   "effect": "96 Arcane damage every 3 seconds.",
@@ -1619,6 +1657,7 @@
  "cost:10915": 265,
  "cost:10916": 315,
  "cost:10917": 380,
+ "cost:10928": 305,
  "cost:10929": 365,
  "cost:10961": 1030,
  "cost:10963": 455,
@@ -1660,11 +1699,13 @@
  "cost:8903": 405,
  "cost:8910": 195,
  "cost:8938": 205,
+ "cost:8939": 280,
  "cost:8940": 350,
  "cost:8941": 420,
  "cost:9472": 155,
  "cost:9473": 185,
  "cost:9474": 215,
+ "cost:9750": 510,
  "cost:9758": 495,
  "cost:9841": 335,
  "cost:9856": 615,
